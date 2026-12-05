@@ -1,6 +1,10 @@
 spring:
   application:
     name: dayflow-zero-backend
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   datasource:
     driver-class-name: org.sqlite.JDBC
     url: jdbc:sqlite:${dayflow.data-dir}/db/dayflow.db?journal_mode=WAL&synchronous=FULL&foreign_keys=on&busy_timeout=5000

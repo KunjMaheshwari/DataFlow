@@ -28,6 +28,7 @@ export interface BackendRuntimeState {
   apiClient: SystemApiClient | null;
   restartAttempt: number;
   errorMessage: string | null;
+  refreshDiagnostics: () => Promise<void>;
   restart: () => Promise<void>;
 }
 
@@ -135,6 +136,18 @@ export function BackendProvider({
     }
   }, [transport, verifyConnection]);
 
+  const refreshDiagnostics = useCallback(async () => {
+    if (!apiClient) return;
+    try {
+      const diag = await apiClient.getDiagnostics();
+      if (mountedRef.current) {
+        setDiagnostics(diag);
+      }
+    } catch {
+      // Preserve last known diagnostics on transient error
+    }
+  }, [apiClient]);
+
   const restart = useCallback(async () => {
     if (!transport.isDesktopRuntime()) return;
     setPhase("starting");
@@ -206,7 +219,16 @@ export function BackendProvider({
 
   return (
     <BackendRuntimeContext.Provider
-      value={{ phase, health, diagnostics, apiClient, restartAttempt, errorMessage, restart }}
+      value={{
+        phase,
+        health,
+        diagnostics,
+        apiClient,
+        restartAttempt,
+        errorMessage,
+        refreshDiagnostics,
+        restart,
+      }}
     >
       {children}
     </BackendRuntimeContext.Provider>

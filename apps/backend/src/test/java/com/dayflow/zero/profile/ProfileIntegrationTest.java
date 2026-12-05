@@ -167,6 +167,42 @@ class ProfileIntegrationTest {
                 HttpResponse.BodyHandlers.ofString());
         assertThat(fakeResp.statusCode()).isEqualTo(400);
 
+        // Reject oversized PNG (> 2 MB) with 400 VALIDATION_ERROR
+        byte[] oversizedPng = new byte[(2 * 1024 * 1024) + 128];
+        System.arraycopy(SAMPLE_PNG, 0, oversizedPng, 0, SAMPLE_PNG.length);
+        byte[] oversizedBody = buildMultipart(boundary, "huge.png", "image/png", oversizedPng);
+        HttpResponse<String> oversizedResp = http.send(
+                HttpRequest.newBuilder()
+                        .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/profile/avatar"))
+                        .header(LocalSecurityFilter.TOKEN_HEADER, TEST_TOKEN)
+                        .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                        .POST(HttpRequest.BodyPublishers.ofByteArray(oversizedBody))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(oversizedResp.statusCode()).isEqualTo(400);
+        assertThat(mapper.readTree(oversizedResp.body()).get("code").asText()).isEqualTo("VALIDATION_ERROR");
+
+        // Verify avatar survives full settings reset
+        HttpResponse<String> resetResp = http.send(
+                HttpRequest.newBuilder()
+                        .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/settings/reset"))
+                        .header(LocalSecurityFilter.TOKEN_HEADER, TEST_TOKEN)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(resetResp.statusCode()).isEqualTo(200);
+
+        HttpResponse<byte[]> avatarAfterReset = http.send(
+                HttpRequest.newBuilder()
+                        .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/profile/avatar"))
+                        .header(LocalSecurityFilter.TOKEN_HEADER, TEST_TOKEN)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(avatarAfterReset.statusCode()).isEqualTo(200);
+        assertThat(avatarAfterReset.body()).isEqualTo(SAMPLE_PNG);
+
         // Delete avatar
         HttpResponse<String> delResp = http.send(
                 HttpRequest.newBuilder()

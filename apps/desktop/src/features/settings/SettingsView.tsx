@@ -92,7 +92,7 @@ function formatBytes(bytes?: number): string {
 
 export function SettingsView() {
   const runtime = useBackendRuntime();
-  const { settings, loading, saving, error, refresh, updateCategory, resetSettings } =
+  const { settings, hydrated, loading, saving, error, refresh, updateCategory, resetSettings } =
     useSettings();
   const { notify } = useToast();
 
@@ -108,6 +108,12 @@ export function SettingsView() {
     setDraft(settings);
     setSaveError(null);
   }, [settings]);
+
+  useEffect(() => {
+    if (section === "data") {
+      void runtime.refreshDiagnostics();
+    }
+  }, [section, runtime.refreshDiagnostics]);
 
   const activeCategory: SettingsCategory | null =
     section === "appearance" ||
@@ -266,9 +272,9 @@ export function SettingsView() {
         }
       />
 
-      {loading && !settings ? (
+      {loading && !hydrated ? (
         <LoadingState label="Loading local settings..." />
-      ) : error && !runtime.health ? (
+      ) : error && !hydrated ? (
         <ErrorState title="Could not load settings" message={error} onRetry={() => void refresh()} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">

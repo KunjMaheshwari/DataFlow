@@ -22,6 +22,7 @@ export interface SettingsContextValue {
   profile: LocalProfile | null;
   avatarUrl: string | null;
   settings: ApplicationSettings;
+  hydrated: boolean;
   loading: boolean;
   saving: boolean;
   error: string | null;
@@ -250,6 +251,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         profile,
         avatarUrl,
         settings,
+        hydrated,
         loading,
         saving,
         error,

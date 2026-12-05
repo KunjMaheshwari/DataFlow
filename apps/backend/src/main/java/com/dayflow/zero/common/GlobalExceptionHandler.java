@@ -16,6 +16,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -128,6 +129,16 @@ public class GlobalExceptionHandler {
                 HttpStatus.SERVICE_UNAVAILABLE.value(),
                 "The local SQLite database is busy. Please retry momentarily.");
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).contentType(PROBLEM_JSON).body(body);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        ApiError body = ApiError.of(
+                "PAYLOAD_TOO_LARGE",
+                "Uploaded file exceeds maximum allowed size",
+                HttpStatus.PAYLOAD_TOO_LARGE.value(),
+                "The uploaded file exceeds the maximum permitted upload limit.");
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).contentType(PROBLEM_JSON).body(body);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
