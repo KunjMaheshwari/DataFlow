@@ -1,129 +1,120 @@
+import { useState } from "react";
 import {
   BackendProvider,
   useBackendRuntime,
   type BackendRuntimeState,
 } from "@/features/runtime/BackendProvider";
+import { ThemeProvider } from "@/features/theme/ThemeProvider";
+import { ToastProvider, ErrorState, LoadingState } from "@/components/feedback/Feedback";
+import { AppShell } from "@/components/layout/AppShell";
+import { HomeDashboard } from "@/features/dashboard/HomeDashboard";
+import { SettingsView } from "@/features/settings/SettingsView";
+import { ModulePlaceholderView } from "@/features/navigation/ModulePlaceholderView";
+import { GlobalSearchDialog } from "@/features/search/GlobalSearchDialog";
+import { QuickCaptureDialog } from "@/features/quick-capture/QuickCaptureDialog";
+import type { NavRouteId } from "@/features/navigation/navConfig";
 import type { BackendTransport } from "@/lib/tauri/backend";
 import type { SystemApiClient } from "@/lib/api/client";
+import { Card } from "@/components/ui/Surface";
 
-function RuntimeShell({ runtime }: { runtime: BackendRuntimeState }) {
+function OperationalWorkspace() {
+  const [activeRoute, setActiveRoute] = useState<NavRouteId>("home");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [capturePrefill, setCapturePrefill] = useState("");
+
+  const openQuickCapture = (prefill = "") => {
+    setCapturePrefill(prefill);
+    setCaptureOpen(true);
+  };
+
+  return (
+    <>
+      <AppShell
+        activeRoute={activeRoute}
+        onSelectRoute={setActiveRoute}
+        onOpenSearch={() => setSearchOpen(true)}
+        onOpenQuickCapture={() => openQuickCapture()}
+      >
+        {activeRoute === "home" ? (
+          <HomeDashboard onOpenQuickCapture={openQuickCapture} />
+        ) : activeRoute === "settings" ? (
+          <SettingsView />
+        ) : (
+          <ModulePlaceholderView
+            routeId={activeRoute}
+            onOpenQuickCapture={() => openQuickCapture()}
+          />
+        )}
+      </AppShell>
+
+      <GlobalSearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <QuickCaptureDialog
+        open={captureOpen}
+        initialText={capturePrefill}
+        onClose={() => setCaptureOpen(false)}
+      />
+    </>
+  );
+}
+
+function RuntimeGate({ runtime }: { runtime: BackendRuntimeState }) {
   if (runtime.phase === "starting" || runtime.phase === "verifying") {
     return (
-      <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-8">
-        <section className="max-w-md w-full rounded-xl border border-slate-800 bg-slate-900/70 p-6 space-y-3 text-center">
-          <p className="text-xs uppercase tracking-widest text-sky-400">DayFlow Zero</p>
-          <h1 className="text-xl font-semibold">
-            {runtime.phase === "starting"
-              ? "Starting local engine..."
-              : "Verifying local security & database..."}
-          </h1>
-          <p className="text-sm text-slate-400">
-            Initializing local SQLite storage and loopback session handshake.
+      <main className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center p-8">
+        <Card padding="lg" className="max-w-md w-full text-center space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--accent)]">
+            DayFlow Zero
           </p>
-        </section>
+          <LoadingState
+            label={
+              runtime.phase === "starting"
+                ? "Starting local engine..."
+                : "Verifying local security & database..."
+            }
+            detail="Initializing local SQLite storage and loopback session handshake."
+          />
+        </Card>
       </main>
     );
   }
 
   if (runtime.phase === "disconnected") {
     return (
-      <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-8">
-        <section className="max-w-md w-full rounded-xl border border-amber-500/40 bg-slate-900/80 p-6 space-y-4">
-          <p className="text-xs uppercase tracking-widest text-amber-400">Reconnecting</p>
-          <h1 className="text-xl font-semibold">Local backend disconnected</h1>
-          <p className="text-sm text-slate-300">
-            {runtime.errorMessage ?? "Attempting automatic recovery..."}
-          </p>
-          <button
-            type="button"
-            onClick={() => void runtime.restart()}
-            className="px-4 py-2 text-sm font-medium rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-400 transition"
-          >
-            Restart Now
-          </button>
-        </section>
+      <main className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center p-8">
+        <div className="max-w-md w-full">
+          <ErrorState
+            title="Local backend disconnected"
+            message={runtime.errorMessage ?? "Attempting automatic recovery..."}
+            onRetry={() => void runtime.restart()}
+            retryLabel="Restart Now"
+          />
+        </div>
       </main>
     );
   }
 
   if (runtime.phase === "failed") {
     return (
-      <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-8">
-        <section className="max-w-md w-full rounded-xl border border-rose-500/40 bg-slate-900/80 p-6 space-y-4">
-          <p className="text-xs uppercase tracking-widest text-rose-400">Startup Error</p>
-          <h1 className="text-xl font-semibold">Local engine unavailable</h1>
-          <p className="text-sm text-slate-300">
-            {runtime.errorMessage ?? "Could not connect to the local backend."}
-          </p>
-          <button
-            type="button"
-            onClick={() => void runtime.restart()}
-            className="px-4 py-2 text-sm font-medium rounded-lg bg-sky-500 text-slate-950 hover:bg-sky-400 transition"
-          >
-            Retry Startup
-          </button>
-        </section>
+      <main className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center p-8">
+        <div className="max-w-md w-full">
+          <ErrorState
+            title="Local engine unavailable"
+            message={runtime.errorMessage ?? "Could not connect to the local backend."}
+            onRetry={() => void runtime.restart()}
+            retryLabel="Retry Startup"
+          />
+        </div>
       </main>
     );
   }
 
-  return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-8">
-      <section className="max-w-xl w-full rounded-xl border border-emerald-500/30 bg-slate-900/80 p-6 space-y-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-widest text-emerald-400">
-              Local-First Runtime Ready
-            </p>
-            <h1 className="text-2xl font-semibold tracking-tight">DayFlow Zero</h1>
-          </div>
-          <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            Offline Ready
-          </span>
-        </div>
-
-        <dl className="grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-            <dt className="text-xs text-slate-400">Engine Version</dt>
-            <dd className="font-mono text-slate-100">{runtime.health?.version ?? "—"}</dd>
-          </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-            <dt className="text-xs text-slate-400">SQLite Schema</dt>
-            <dd className="font-mono text-slate-100">
-              v{runtime.health?.dbSchemaVersion ?? "—"}
-            </dd>
-          </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-            <dt className="text-xs text-slate-400">Database Size</dt>
-            <dd className="font-mono text-slate-100">
-              {runtime.diagnostics
-                ? `${Math.round(runtime.diagnostics.dbSizeBytes / 1024)} KB`
-                : "—"}
-            </dd>
-          </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-            <dt className="text-xs text-slate-400">Local AI (Ollama)</dt>
-            <dd className="font-mono text-slate-100">
-              {runtime.diagnostics?.ollamaEnabled ? "Enabled" : "Disabled (Default)"}
-            </dd>
-          </div>
-        </dl>
-
-        {runtime.diagnostics && (
-          <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-400">
-            <span className="font-medium text-slate-300">Data Directory: </span>
-            <span className="font-mono break-all">{runtime.diagnostics.dataDir}</span>
-          </div>
-        )}
-      </section>
-    </main>
-  );
+  return <OperationalWorkspace />;
 }
 
 function ConnectedApp() {
   const runtime = useBackendRuntime();
-  return <RuntimeShell runtime={runtime} />;
+  return <RuntimeGate runtime={runtime} />;
 }
 
 export interface AppProps {
@@ -133,8 +124,12 @@ export interface AppProps {
 
 export default function App({ transport, clientFactory }: AppProps = {}) {
   return (
-    <BackendProvider transport={transport} clientFactory={clientFactory}>
-      <ConnectedApp />
-    </BackendProvider>
+    <ThemeProvider>
+      <ToastProvider>
+        <BackendProvider transport={transport} clientFactory={clientFactory}>
+          <ConnectedApp />
+        </BackendProvider>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }

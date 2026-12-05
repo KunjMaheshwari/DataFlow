@@ -10,6 +10,7 @@ import type {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
 });
 
 function createMockClient(healthy = true): SystemApiClient {
@@ -65,7 +66,7 @@ describe("Phase 1 Frontend Runtime Connection Manager", () => {
 
     // Initially displays startup screen and does NOT render operational shell
     expect(screen.getByText(/Starting local engine/i)).toBeTruthy();
-    expect(screen.queryByText(/Local-First Runtime Ready/i)).toBeNull();
+    expect(screen.queryByText(/Local Engine Ready/i)).toBeNull();
 
     // Backend transitions to READY on an ephemeral port
     currentConn = {
@@ -81,13 +82,12 @@ describe("Phase 1 Frontend Runtime Connection Manager", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText(/Local-First Runtime Ready/i)).toBeTruthy();
+      expect(screen.getByText(/Local Engine Ready/i)).toBeTruthy();
     });
     expect(clientFactory).toHaveBeenCalledWith(
       "http://127.0.0.1:54321",
       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     );
-    expect(screen.getByText("v1")).toBeTruthy();
     // Session token must NEVER appear in the rendered UI
     expect(screen.queryByText(/0123456789abcdef/)).toBeNull();
   });
@@ -115,10 +115,9 @@ describe("Phase 1 Frontend Runtime Connection Manager", () => {
     render(<App transport={transport} clientFactory={() => createMockClient(true)} />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Local-First Runtime Ready/i)).toBeTruthy();
+      expect(screen.getByText(/Local Engine Ready/i)).toBeTruthy();
     });
 
-    // Simulate backend crash event from Tauri supervisor
     await act(async () => {
       handlers.onCrashed?.({ attempt: 1, maxAttempts: 3 });
     });
@@ -126,13 +125,12 @@ describe("Phase 1 Frontend Runtime Connection Manager", () => {
     expect(screen.getByText(/Local backend disconnected/i)).toBeTruthy();
     expect(screen.getByText(/attempt 1\/3/i)).toBeTruthy();
 
-    // Simulate automatic recovery
     await act(async () => {
       handlers.onReady?.();
     });
 
     await waitFor(() => {
-      expect(screen.getByText(/Local-First Runtime Ready/i)).toBeTruthy();
+      expect(screen.getByText(/Local Engine Ready/i)).toBeTruthy();
     });
   });
 
@@ -168,7 +166,7 @@ describe("Phase 1 Frontend Runtime Connection Manager", () => {
     fireEvent.click(screen.getByRole("button", { name: /Retry Startup/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Local-First Runtime Ready/i)).toBeTruthy();
+      expect(screen.getByText(/Local Engine Ready/i)).toBeTruthy();
     });
     expect(transport.restart).toHaveBeenCalledTimes(1);
   });

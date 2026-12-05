@@ -1,0 +1,74 @@
+/* ============================================================================
+ * DayFlow Zero — Centralized Design Tokens
+ * Zero hosted fonts, 100% offline-first, native macOS/desktop typography.
+ * ============================================================================ */
+
+:root {
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", monospace;
+
+  --text-display-size: 1.5rem;      /* 24px */
+  --text-display-line: 2rem;        /* 32px */
+  --text-display-track: -0.025em;
+
+  --text-heading-size: 1.125rem;    /* 18px */
+  --text-heading-line: 1.5rem;      /* 24px */
+  --text-heading-track: -0.018em;
+
+  --text-subheading-size: 0.9375rem;/* 15px */
+  --text-subheading-line: 1.375rem; /* 22px */
+  --text-subheading-track: -0.01em;
+
+  --text-body-size: 0.875rem;       /* 14px */
+  --text-body-line: 1.35rem;        /* 21.6px */
+
+  --text-sm-size: 0.8125rem;        /* 13px */
+  --text-sm-line: 1.2rem;
+
+  --text-caption-size: 0.75rem;     /* 12px */
+  --text-caption-line: 1rem;
+  --text-caption-track: 0.01em;
+
+  /* Spacing Scale */
+  --space-1: 0.25rem;   /* 4px */
+  --space-2: 0.5rem;    /* 8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.25rem;   /* 20px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-10: 2.5rem;   /* 40px */
+
+  /* Layout Dimensions */
+  --sidebar-width-expanded: 236px;
+  --sidebar-width-collapsed: 64px;
+  --header-height: 52px;
+  --content-max-width: 1120px;
+
+  /* Component Sizing */
+  --control-height-xs: 26px;
+  --control-height-sm: 30px;
+  --control-height-md: 34px;
+  --control-height-lg: 40px;
+
+  --icon-size-xs: 13px;
+  --icon-size-sm: 15px;
+  --icon-size-md: 16px;
+  --icon-size-lg: 20px;
+
+  /* Border Radii (Restrained, refined desktop corners) */
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-pill: 9999px;
+
+  /* Motion & Transitions */
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --duration-slow: 260ms;
+  --ease-standard: cubic-bezier(0.2, 0.0, 0.0, 1.0);
+}

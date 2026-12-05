@@ -1,0 +1,102 @@
+/* ============================================================================
+ * DayFlow Zero — Light & Dark Semantic Theme Tokens
+ * Palette: Warm-neutral alabaster (Light) & deep carbon-zinc (Dark)
+ * Accent: Restrained Calm Cobalt-Indigo
+ * ============================================================================ */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-primary: #fbfbfa;
+  --bg-secondary: #f4f4f2;
+  --bg-elevated: #ffffff;
+  --bg-sidebar: #f3f3f0;
+  --bg-hover: rgba(15, 23, 42, 0.045);
+  --bg-active: rgba(15, 23, 42, 0.08);
+  --bg-overlay: rgba(15, 23, 42, 0.36);
+
+  /* Text */
+  --text-primary: #14151a;
+  --text-secondary: #4b5060;
+  --text-muted: #767c8f;
+  --text-inverse: #ffffff;
+
+  /* Borders & Separators */
+  --border-subtle: rgba(15, 23, 42, 0.075);
+  --border-default: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(15, 23, 42, 0.22);
+
+  /* Accent (DayFlow Calm Cobalt) */
+  --accent: #3b5bdb;
+  --accent-hover: #324ec4;
+  --accent-soft: rgba(59, 91, 219, 0.1);
+  --accent-border: rgba(59, 91, 219, 0.28);
+  --accent-foreground: #ffffff;
+
+  /* Semantic Status */
+  --status-success: #15803d;
+  --status-success-soft: rgba(21, 128, 61, 0.1);
+  --status-warning: #b45309;
+  --status-warning-soft: rgba(180, 83, 9, 0.11);
+  --status-error: #be123c;
+  --status-error-soft: rgba(190, 18, 60, 0.1);
+  --status-info: #0369a1;
+  --status-info-soft: rgba(3, 105, 161, 0.1);
+
+  /* Elevation & Focus */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 20px 48px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.08);
+  --focus-ring: 0 0 0 2px var(--bg-elevated), 0 0 0 4px rgba(59, 91, 219, 0.45);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces (Deep Carbon-Zinc) */
+  --bg-primary: #111215;
+  --bg-secondary: #17181d;
+  --bg-elevated: #1c1e24;
+  --bg-sidebar: #14151a;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(255, 255, 255, 0.095);
+  --bg-overlay: rgba(0, 0, 0, 0.62);
+
+  /* Text */
+  --text-primary: #f1f2f6;
+  --text-secondary: #a5aab8;
+  --text-muted: #727888;
+  --text-inverse: #0f1014;
+
+  /* Borders & Separators */
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.2);
+
+  /* Accent (DayFlow Calm Cobalt — Dark tuned for AA contrast) */
+  --accent: #6680f5;
+  --accent-hover: #7990f7;
+  --accent-soft: rgba(102, 128, 245, 0.16);
+  --accent-border: rgba(102, 128, 245, 0.34);
+  --accent-foreground: #0c0e14;
+
+  /* Semantic Status */
+  --status-success: #4ade80;
+  --status-success-soft: rgba(74, 222, 128, 0.14);
+  --status-warning: #fbbf24;
+  --status-warning-soft: rgba(251, 191, 36, 0.14);
+  --status-error: #fb7185;
+  --status-error-soft: rgba(251, 113, 133, 0.14);
+  --status-info: #38bdf8;
+  --status-info-soft: rgba(56, 189, 248, 0.14);
+
+  /* Elevation & Focus */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--border-subtle);
+  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border-default);
+  --focus-ring: 0 0 0 2px var(--bg-elevated), 0 0 0 4px rgba(102, 128, 245, 0.55);
+}
