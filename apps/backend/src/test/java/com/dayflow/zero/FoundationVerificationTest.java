@@ -88,10 +88,10 @@ class FoundationVerificationTest {
     void shouldTranslateForeignKeyViolationToDataIntegrityViolationException() {
         assertThatThrownBy(() -> jdbcClient
                         .sql("""
-                                INSERT INTO task_checklist_items
-                                (id, task_id, title, is_completed, sort_order, created_at, updated_at)
-                                VALUES ('01JTESTITEM000000000000001', 'NON_EXISTENT_TASK', 'Orphan', 0, 0,
-                                        '2026-12-05T00:00:00.000Z', '2026-12-05T00:00:00.000Z')
+                                INSERT INTO task_dependencies
+                                (task_id, depends_on_task_id, created_at)
+                                VALUES ('NON_EXISTENT_TASK_A', 'NON_EXISTENT_TASK_B',
+                                        '2026-12-05T00:00:00.000Z')
                                 """)
                         .update())
                 .isInstanceOf(DataIntegrityViolationException.class)

@@ -195,16 +195,13 @@ erDiagram
 - **`inbox_items`**: Persistent local capture and extraction queue (`id`, `title`, `capture_type` [`TEXT`, `PDF`, `PNG`, `JPEG`], `original_filename`, `storage_reference`, `mime_type`, `file_size_bytes`, `sha256_checksum`, `processing_status` [`RECEIVED`, `QUEUED`, `PROCESSING`, `READY_FOR_REVIEW`, `NEEDS_OCR`, `FAILED`, `ARCHIVED`], `extracted_text`, `extracted_text_length`, `page_count`, `extraction_method`, `extraction_error_code`, `extraction_error_message`, `captured_at`, `processing_started_at`, `processing_completed_at`, `reviewed_at`, `archived_at`, `created_at`, `updated_at`).
   - Indexed on `(processing_status, captured_at DESC)`, `(capture_type, captured_at DESC)`, and partial index on `sha256_checksum WHERE sha256_checksum IS NOT NULL`.
 
-### 4.3 Commitments Module
-- **`projects`**: Organizational containers for tasks and notes.
-- **`tasks`**: Core commitment records.
-  - `project_id` → `projects(id) ON DELETE SET NULL`
-  - `status`: `TODO`, `IN_PROGRESS`, `DONE`, `CANCELLED`
-  - `priority`: `LOW`, `MEDIUM`, `HIGH`, `URGENT`
-- **`task_checklist_items`**: Subtasks/checklist items belonging to a task (`task_id` → `tasks(id) ON DELETE CASCADE`).
-- **`recurrence_rules`**: RFC 5545 `RRULE` schedules (`task_id` → `tasks(id) ON DELETE CASCADE`, unique per task).
-- **`reminders`**: Scheduled local notification triggers (`task_id` → `tasks(id) ON DELETE CASCADE`).
-  - `status`: `PENDING`, `SNOOZED`, `FIRED`, `DISMISSED`
+### 4.3 Tasks & Personal Commitments Modules (`V4__tasks_and_commitments.sql`)
+- **`task_categories`** & **`task_tag_definitions`**: User-defined categories (`UNIQUE COLLATE NOCASE`, `ON DELETE SET NULL` on tasks) and tags.
+- **`tasks`**: Hierarchical actionable tasks (`parent_task_id ON DELETE RESTRICT`, `source_inbox_item_id ON DELETE SET NULL`, `status` in `TODO|IN_PROGRESS|BLOCKED|COMPLETED|CANCELLED`, `priority` in `LOW|MEDIUM|HIGH|URGENT`, UTC timestamps, preserved `completed_at`).
+- **`task_tags`**: Many-to-many join between `tasks` and `task_tag_definitions`.
+- **`task_dependencies`**: Prerequisite DAG `(task_id, depends_on_task_id)` with `CHECK (task_id != depends_on_task_id)`.
+- **`recurring_task_rules`**: Deterministic recurrence configuration (`DAILY|WEEKLY|MONTHLY|YEARLY`, `interval_value`, IANA `timezone`, `next_occurrence_at`, `active`).
+- **`commitments`**: Personal obligations (`commitment_type`, persisted `status` + derived `DUE`/`OVERDUE`, optional `amount`/`currency`, `due_at`/`starts_at`/`ends_at`, `source_inbox_item_id`, `associated_task_id`).
 
 ### 4.4 Knowledge Module
 - **`notes`**: Markdown documents optionally linked to a project (`project_id` → `projects(id) ON DELETE SET NULL`).

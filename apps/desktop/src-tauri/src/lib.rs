@@ -1,8 +1,12 @@
 mod http_client;
 mod lock;
+mod notifications;
 mod supervisor;
 
 use lock::SingleInstanceLock;
+use notifications::{
+    DesktopNotificationManager, NativeNotificationResult, NativeNotificationStatus,
+};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use supervisor::{
@@ -12,6 +16,7 @@ use tauri::{Emitter, Manager, RunEvent};
 
 struct AppRuntimeState {
     supervisor: Arc<BackendSupervisor>,
+    notifications: DesktopNotificationManager,
     _instance_lock: Mutex<Option<SingleInstanceLock>>,
 }
 
@@ -23,6 +28,29 @@ fn get_backend_connection(state: tauri::State<'_, AppRuntimeState>) -> BackendCo
 #[tauri::command]
 fn restart_backend(state: tauri::State<'_, AppRuntimeState>) -> Result<BackendConnectionInfo, String> {
     state.supervisor.restart()
+}
+
+#[tauri::command]
+fn get_notification_status(state: tauri::State<'_, AppRuntimeState>) -> NativeNotificationStatus {
+    state.notifications.status()
+}
+
+#[tauri::command]
+fn set_notification_permission(
+    state: tauri::State<'_, AppRuntimeState>,
+    permission: String,
+) -> NativeNotificationStatus {
+    state.notifications.set_permission(&permission)
+}
+
+#[tauri::command]
+fn send_native_notification(
+    state: tauri::State<'_, AppRuntimeState>,
+    title: String,
+    body: String,
+    sound: bool,
+) -> NativeNotificationResult {
+    state.notifications.send(&title, &body, sound)
 }
 
 fn resolve_data_dir(app: &tauri::App) -> PathBuf {
@@ -65,6 +93,7 @@ pub fn run() {
 
             app.manage(AppRuntimeState {
                 supervisor: Arc::clone(&supervisor),
+                notifications: DesktopNotificationManager::new(),
                 _instance_lock: Mutex::new(Some(instance_lock)),
             });
 
@@ -83,7 +112,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_backend_connection,
-            restart_backend
+            restart_backend,
+            get_notification_status,
+            set_notification_permission,
+            send_native_notification
         ])
         .build(tauri::generate_context!())
         .expect("error while building DayFlow Zero desktop application");

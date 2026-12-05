@@ -184,24 +184,55 @@ public record ApplicationSettings(
             boolean soundEnabled,
             boolean reminderNotifications,
             boolean upcomingCommitmentNotifications,
-            int defaultReminderLeadMinutes
+            int defaultReminderLeadMinutes,
+            String missedReminderPolicy,
+            int missedReminderGraceMinutes,
+            boolean genericNotificationText,
+            boolean autoTaskReminders,
+            boolean autoCommitmentReminders
     ) {
         public static final int MIN_LEAD_MINUTES = 0;
         public static final int MAX_LEAD_MINUTES = 1440;
+        public static final int MIN_GRACE_MINUTES = 5;
+        public static final int MAX_GRACE_MINUTES = 1440;
+        public static final Set<String> MISSED_POLICIES = Set.of(
+                "deliver_within_grace", "deliver_all", "mark_missed");
 
         public NotificationSettings {
+            if (missedReminderPolicy == null || missedReminderPolicy.isBlank()) {
+                missedReminderPolicy = "deliver_within_grace";
+            }
+            if (missedReminderGraceMinutes == 0) {
+                missedReminderGraceMinutes = 60;
+            }
+            List<ApiError.FieldErrorDetail> errors = new ArrayList<>();
             if (defaultReminderLeadMinutes < MIN_LEAD_MINUTES || defaultReminderLeadMinutes > MAX_LEAD_MINUTES) {
+                errors.add(new ApiError.FieldErrorDetail(
+                        "defaultReminderLeadMinutes",
+                        "Must be between " + MIN_LEAD_MINUTES + " and " + MAX_LEAD_MINUTES + " minutes."));
+            }
+            if (!MISSED_POLICIES.contains(missedReminderPolicy)) {
+                errors.add(new ApiError.FieldErrorDetail(
+                        "missedReminderPolicy",
+                        "Must be one of: " + MISSED_POLICIES));
+            }
+            if (missedReminderGraceMinutes < MIN_GRACE_MINUTES || missedReminderGraceMinutes > MAX_GRACE_MINUTES) {
+                errors.add(new ApiError.FieldErrorDetail(
+                        "missedReminderGraceMinutes",
+                        "Must be between " + MIN_GRACE_MINUTES + " and " + MAX_GRACE_MINUTES + " minutes."));
+            }
+            if (!errors.isEmpty()) {
                 throw new DomainValidationException(
                         "Invalid notification settings",
                         "Notification settings failed validation.",
-                        List.of(new ApiError.FieldErrorDetail(
-                                "defaultReminderLeadMinutes",
-                                "Must be between " + MIN_LEAD_MINUTES + " and " + MAX_LEAD_MINUTES + " minutes.")));
+                        errors);
             }
         }
 
         public static NotificationSettings defaults() {
-            return new NotificationSettings(true, true, true, true, 15);
+            return new NotificationSettings(
+                    true, true, true, true, 15,
+                    "deliver_within_grace", 60, false, false, false);
         }
     }
 

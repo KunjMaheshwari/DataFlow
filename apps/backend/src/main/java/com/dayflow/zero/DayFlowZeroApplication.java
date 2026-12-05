@@ -2,6 +2,7 @@ package com.dayflow.zero;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * DayFlow Zero local modular monolith entrypoint.
@@ -10,6 +11,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * See ARCHITECTURE.md and SECURITY.md for lifecycle and security contracts.
  */
 @SpringBootApplication
+@EnableScheduling
 public class DayFlowZeroApplication {
 
     public static void main(String[] args) {

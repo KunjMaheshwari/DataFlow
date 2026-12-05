@@ -526,6 +526,356 @@ paths:
         "200":
           description: Archived inbox item
 
+  /api/v1/inbox/{inboxItemId}/convert/task:
+    post:
+      operationId: convertInboxToTask
+      tags: [tasks, inbox]
+      summary: Explicitly convert a reviewed Smart Inbox item into a Task
+      parameters:
+        - name: inboxItemId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Task created and linked to source Inbox item
+        "409":
+          description: Active task already created from this Inbox item
+
+  /api/v1/inbox/{inboxItemId}/convert/commitment:
+    post:
+      operationId: convertInboxToCommitment
+      tags: [commitments, inbox]
+      summary: Explicitly convert a reviewed Smart Inbox item into a Commitment (with optional associated Task)
+      parameters:
+        - name: inboxItemId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Commitment created and linked to source Inbox item
+        "409":
+          description: Active commitment already created from this Inbox item
+
+  /api/v1/tasks:
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      summary: List tasks with view, status, priority, category, tag, search, and pagination
+      responses:
+        "200":
+          description: Paginated tasks
+    post:
+      operationId: createTask
+      tags: [tasks]
+      summary: Create a task (with optional category, tags, and recurrence rule)
+      responses:
+        "201":
+          description: Task details
+
+  /api/v1/tasks/overview:
+    get:
+      operationId: getTaskOverview
+      tags: [tasks]
+      summary: Real database-backed task counts by view
+      responses:
+        "200":
+          description: Task overview metrics
+
+  /api/v1/tasks/{id}:
+    get:
+      operationId: getTaskDetails
+      tags: [tasks]
+      summary: Retrieve task with subtasks, progress, prerequisites, tags, and recurrence
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task details
+    patch:
+      operationId: updateTask
+      tags: [tasks]
+      summary: Update task fields or status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated task details
+    delete:
+      operationId: deleteTask
+      tags: [tasks]
+      summary: Delete a task (rejected with 409 if subtasks still exist)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+        "409":
+          description: Task still has subtasks
+
+  /api/v1/tasks/{id}/complete:
+    post:
+      operationId: completeTask
+      tags: [tasks]
+      summary: Complete a task, unblock dependents, and generate next occurrence if recurring
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Completed task and optional nextOccurrence
+
+  /api/v1/tasks/{id}/reopen:
+    post:
+      operationId: reopenTask
+      tags: [tasks]
+      summary: Reopen a completed/cancelled task while preserving completedAt history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Reopened task details
+
+  /api/v1/tasks/{id}/archive:
+    post:
+      operationId: archiveTask
+      tags: [tasks]
+      summary: Archive a task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Archived task details
+
+  /api/v1/tasks/{id}/restore:
+    post:
+      operationId: restoreTask
+      tags: [tasks]
+      summary: Restore an archived task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Restored task details
+
+  /api/v1/tasks/{id}/subtasks:
+    get:
+      operationId: listSubtasks
+      tags: [tasks]
+      summary: List subtasks of a task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Subtasks list
+    post:
+      operationId: createSubtask
+      tags: [tasks]
+      summary: Create a subtask (max hierarchy depth 3)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Created subtask details
+
+  /api/v1/tasks/{id}/dependencies:
+    post:
+      operationId: addTaskDependency
+      tags: [tasks]
+      summary: Add a prerequisite task (rejects self-dependencies and cycles)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated task details
+        "409":
+          description: Circular dependency detected
+
+  /api/v1/task-categories:
+    get:
+      operationId: listTaskCategories
+      tags: [tasks]
+      summary: List user-defined task categories
+      responses:
+        "200":
+          description: Categories list
+    post:
+      operationId: createTaskCategory
+      tags: [tasks]
+      summary: Create a task category
+      responses:
+        "201":
+          description: Created category
+
+  /api/v1/task-tags:
+    get:
+      operationId: listTaskTags
+      tags: [tasks]
+      summary: List task tags
+      responses:
+        "200":
+          description: Tags list
+    post:
+      operationId: createTaskTag
+      tags: [tasks]
+      summary: Create a task tag
+      responses:
+        "201":
+          description: Created tag
+
+  /api/v1/commitments:
+    get:
+      operationId: listCommitments
+      tags: [commitments]
+      summary: List commitments with view, type, priority, date range, and pagination
+      responses:
+        "200":
+          description: Paginated commitments
+    post:
+      operationId: createCommitment
+      tags: [commitments]
+      summary: Create a personal commitment (with optional associated task)
+      responses:
+        "201":
+          description: Created commitment
+
+  /api/v1/commitments/overview:
+    get:
+      operationId: getCommitmentOverview
+      tags: [commitments]
+      summary: Real database-backed commitment counts
+      responses:
+        "200":
+          description: Commitment overview metrics
+
+  /api/v1/commitments/{id}:
+    get:
+      operationId: getCommitment
+      tags: [commitments]
+      summary: Retrieve commitment with derived effectiveStatus
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Commitment details
+    patch:
+      operationId: updateCommitment
+      tags: [commitments]
+      summary: Update commitment fields
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated commitment
+    delete:
+      operationId: deleteCommitment
+      tags: [commitments]
+      summary: Delete a commitment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /api/v1/commitments/{id}/complete:
+    post:
+      operationId: completeCommitment
+      tags: [commitments]
+      summary: Mark a commitment completed
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Completed commitment
+
+  /api/v1/commitments/{id}/reopen:
+    post:
+      operationId: reopenCommitment
+      tags: [commitments]
+      summary: Reopen a commitment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Reopened commitment
+
+  /api/v1/commitments/{id}/archive:
+    post:
+      operationId: archiveCommitment
+      tags: [commitments]
+      summary: Archive a commitment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Archived commitment
+
 components:
   securitySchemes:
     SessionTokenAuth:

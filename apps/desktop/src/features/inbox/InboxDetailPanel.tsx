@@ -2,23 +2,27 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Archive,
+  CalendarClock,
   CheckCircle2,
+  CheckSquare,
   RefreshCw,
   Trash2,
   X,
 } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
-import { ConfirmDialog } from "@/components/ui/Overlay";
+import { Checkbox, Select } from "@/components/ui/Controls";
+import { ConfirmDialog, Dialog } from "@/components/ui/Overlay";
 import { Badge, Card } from "@/components/ui/Surface";
 import { useToast } from "@/components/feedback/Feedback";
 import { useBackendRuntime } from "@/features/runtime/BackendProvider";
+import { dateInputToUtcIso } from "@/lib/datetime/format";
 import {
   CaptureTypeIcon,
   formatFileSize,
   ProcessingStatusBadge,
 } from "@/features/inbox/ProcessingStatusBadge";
-import type { InboxItem } from "@/lib/api/client";
+import type { CommitmentType, InboxItem, TaskPriority } from "@/lib/api/client";
 
 interface InboxDetailPanelProps {
   item: InboxItem;
@@ -41,6 +45,14 @@ export function InboxDetailPanel({
   const [saving, setSaving] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<"archive" | "delete" | null>(null);
+  const [convertMode, setConvertMode] = useState<"task" | "commitment" | null>(null);
+  const [convTitle, setConvTitle] = useState(item.title);
+  const [convPriority, setConvPriority] = useState<TaskPriority>("MEDIUM");
+  const [convDue, setConvDue] = useState("");
+  const [convCommType, setConvCommType] = useState<CommitmentType>("BILL_PAYMENT");
+  const [convAmount, setConvAmount] = useState("");
+  const [convCurrency, setConvCurrency] = useState("USD");
+  const [convAlsoTask, setConvAlsoTask] = useState(false);
   const previewUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -313,6 +325,40 @@ export function InboxDetailPanel({
           </div>
         )}
 
+        {/* Explicit User-Approved Conversion Actions */}
+        {item.processingStatus !== "ARCHIVED" && (
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="xs"
+              leadingIcon={<CheckSquare size={12} />}
+              onClick={() => {
+                setConvTitle(title.trim() || item.title);
+                setConvPriority("MEDIUM");
+                setConvDue("");
+                setConvertMode("task");
+              }}
+            >
+              Create Task
+            </Button>
+            <Button
+              variant="outline"
+              size="xs"
+              leadingIcon={<CalendarClock size={12} />}
+              onClick={() => {
+                setConvTitle(title.trim() || item.title);
+                setConvPriority("MEDIUM");
+                setConvDue("");
+                setConvAmount("");
+                setConvAlsoTask(false);
+                setConvertMode("commitment");
+              }}
+            >
+              Create Commitment
+            </Button>
+          </div>
+        )}
+
         {/* Review & Lifecycle Actions */}
         <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -365,6 +411,163 @@ export function InboxDetailPanel({
           </div>
         </div>
       </div>
+
+      <Dialog
+        open={convertMode !== null}
+        onClose={() => setConvertMode(null)}
+        title={convertMode === "task" ? "Approve & Create Task" : "Approve & Create Commitment"}
+        description="Review and edit fields before saving. Source Inbox link will be preserved."
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setConvertMode(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={saving || !convTitle.trim()}
+              onClick={async () => {
+                setSaving(true);
+                try {
+                  if (convertMode === "task" && apiClient?.convertInboxToTask) {
+                    await apiClient.convertInboxToTask(item.id, {
+                      title: convTitle.trim(),
+                      description: extractedText.slice(0, 4000),
+                      priority: convPriority,
+                      dueAt: dateInputToUtcIso(convDue),
+                    });
+                    notify({
+                      title: "Task created from Smart Inbox",
+                      description: `"${convTitle.trim()}" linked to source Inbox item.`,
+                      tone: "success",
+                    });
+                  } else if (convertMode === "commitment" && apiClient?.convertInboxToCommitment) {
+                    await apiClient.convertInboxToCommitment(item.id, {
+                      title: convTitle.trim(),
+                      description: extractedText.slice(0, 4000),
+                      commitmentType: convCommType,
+                      priority: convPriority,
+                      amount: convAmount.trim() ? Number(convAmount) : null,
+                      currency: convAmount.trim() ? convCurrency.trim().toUpperCase() : null,
+                      dueAt: dateInputToUtcIso(convDue),
+                      createAssociatedTask: convAlsoTask,
+                    });
+                    notify({
+                      title: "Commitment created from Smart Inbox",
+                      description: `"${convTitle.trim()}" linked to source Inbox item.`,
+                      tone: "success",
+                    });
+                  }
+                  setConvertMode(null);
+                } catch (err) {
+                  notify({
+                    title: "Conversion failed",
+                    description: err instanceof Error ? err.message : "Already converted or invalid input.",
+                    tone: "error",
+                  });
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            >
+              {saving ? "Creating..." : convertMode === "task" ? "Create Task" : "Create Commitment"}
+            </Button>
+          </>
+        }
+      >
+        <div className="px-5 py-4 space-y-3">
+          <div className="space-y-1">
+            <label htmlFor="conv-title" className="block text-xs font-medium text-[var(--text-secondary)]">
+              Title
+            </label>
+            <Input id="conv-title" value={convTitle} onChange={(e) => setConvTitle(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label htmlFor="conv-priority" className="block text-xs font-medium text-[var(--text-secondary)]">
+                Priority
+              </label>
+              <Select
+                id="conv-priority"
+                value={convPriority}
+                onChange={(e) => setConvPriority(e.target.value as TaskPriority)}
+                options={[
+                  { value: "LOW", label: "Low" },
+                  { value: "MEDIUM", label: "Medium" },
+                  { value: "HIGH", label: "High" },
+                  { value: "URGENT", label: "Urgent" },
+                ]}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="conv-due" className="block text-xs font-medium text-[var(--text-secondary)]">
+                Due Date
+              </label>
+              <Input id="conv-due" type="date" value={convDue} onChange={(e) => setConvDue(e.target.value)} />
+            </div>
+          </div>
+          {convertMode === "commitment" && (
+            <>
+              <div className="space-y-1">
+                <label htmlFor="conv-type" className="block text-xs font-medium text-[var(--text-secondary)]">
+                  Commitment Type
+                </label>
+                <Select
+                  id="conv-type"
+                  value={convCommType}
+                  onChange={(e) => setConvCommType(e.target.value as CommitmentType)}
+                  options={[
+                    { value: "BILL_PAYMENT", label: "Bill Payment" },
+                    { value: "SUBSCRIPTION", label: "Subscription" },
+                    { value: "INSURANCE", label: "Insurance" },
+                    { value: "RENEWAL", label: "Renewal" },
+                    { value: "APPOINTMENT", label: "Appointment" },
+                    { value: "INTERVIEW", label: "Interview" },
+                    { value: "FOLLOW_UP", label: "Follow-up" },
+                    { value: "DOCUMENT_EXPIRY", label: "Document Expiry" },
+                    { value: "WARRANTY", label: "Warranty" },
+                    { value: "ASSIGNMENT", label: "Assignment" },
+                    { value: "OTHER", label: "Other" },
+                  ]}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label htmlFor="conv-amount" className="block text-xs text-[var(--text-secondary)]">
+                    Amount (Optional)
+                  </label>
+                  <Input
+                    id="conv-amount"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={convAmount}
+                    onChange={(e) => setConvAmount(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="conv-curr" className="block text-xs text-[var(--text-secondary)]">
+                    Currency
+                  </label>
+                  <Input
+                    id="conv-curr"
+                    maxLength={3}
+                    value={convCurrency}
+                    onChange={(e) => setConvCurrency(e.target.value.toUpperCase())}
+                  />
+                </div>
+              </div>
+              <Checkbox
+                checked={convAlsoTask}
+                onChange={setConvAlsoTask}
+                label="Also create an associated preparation task"
+                id="conv-also-task"
+              />
+            </>
+          )}
+        </div>
+      </Dialog>
 
       <ConfirmDialog
         open={confirmAction !== null}

@@ -146,13 +146,20 @@ public class SettingsService {
     private NotificationSettings mergeNotifications(NotificationSettings cur, JsonNode p) {
         rejectUnknownFields(p, Set.of(
                 "enabled", "soundEnabled", "reminderNotifications",
-                "upcomingCommitmentNotifications", "defaultReminderLeadMinutes"));
+                "upcomingCommitmentNotifications", "defaultReminderLeadMinutes",
+                "missedReminderPolicy", "missedReminderGraceMinutes",
+                "genericNotificationText", "autoTaskReminders", "autoCommitmentReminders"));
         return new NotificationSettings(
                 boolOr(p, "enabled", cur.enabled()),
                 boolOr(p, "soundEnabled", cur.soundEnabled()),
                 boolOr(p, "reminderNotifications", cur.reminderNotifications()),
                 boolOr(p, "upcomingCommitmentNotifications", cur.upcomingCommitmentNotifications()),
-                intOr(p, "defaultReminderLeadMinutes", cur.defaultReminderLeadMinutes())
+                intOr(p, "defaultReminderLeadMinutes", cur.defaultReminderLeadMinutes()),
+                strOr(p, "missedReminderPolicy", cur.missedReminderPolicy()),
+                intOr(p, "missedReminderGraceMinutes", cur.missedReminderGraceMinutes()),
+                boolOr(p, "genericNotificationText", cur.genericNotificationText()),
+                boolOr(p, "autoTaskReminders", cur.autoTaskReminders()),
+                boolOr(p, "autoCommitmentReminders", cur.autoCommitmentReminders())
         );
     }
 

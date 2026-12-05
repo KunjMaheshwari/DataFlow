@@ -31,8 +31,11 @@ class ModuleBoundaryArchTest {
                     "..system..",
                     "..profile..",
                     "..inbox..",
+                    "..tasks..",
                     "..capture..",
                     "..commitments..",
+                    "..calendar..",
+                    "..reminders..",
                     "..knowledge..",
                     "..documents..",
                     "..ai..",
@@ -46,8 +49,11 @@ class ModuleBoundaryArchTest {
                     "..system..",
                     "..profile..",
                     "..inbox..",
+                    "..tasks..",
                     "..capture..",
                     "..commitments..",
+                    "..calendar..",
+                    "..reminders..",
                     "..knowledge..",
                     "..documents..",
                     "..ai..",
@@ -84,4 +90,24 @@ class ModuleBoundaryArchTest {
     static final ArchRule inboxInfrastructureMustNotBeAccessedAcrossModules = noClasses()
             .that().resideOutsideOfPackage("..inbox..")
             .should().dependOnClassesThat().resideInAPackage("..inbox.infrastructure..");
+
+    @ArchTest
+    static final ArchRule tasksInfrastructureMustNotBeAccessedAcrossModules = noClasses()
+            .that().resideOutsideOfPackage("..tasks..")
+            .should().dependOnClassesThat().resideInAPackage("..tasks.infrastructure..");
+
+    @ArchTest
+    static final ArchRule commitmentsInfrastructureMustNotBeAccessedAcrossModules = noClasses()
+            .that().resideOutsideOfPackage("..commitments..")
+            .should().dependOnClassesThat().resideInAPackage("..commitments.infrastructure..");
+
+    @ArchTest
+    static final ArchRule calendarInfrastructureMustNotBeAccessedAcrossModules = noClasses()
+            .that().resideOutsideOfPackage("..calendar..")
+            .should().dependOnClassesThat().resideInAPackage("..calendar.infrastructure..");
+
+    @ArchTest
+    static final ArchRule remindersInfrastructureMustNotBeAccessedAcrossModules = noClasses()
+            .that().resideOutsideOfPackage("..reminders..")
+            .should().dependOnClassesThat().resideInAPackage("..reminders.infrastructure..");
 }

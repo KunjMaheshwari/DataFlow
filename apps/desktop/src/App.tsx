@@ -10,6 +10,8 @@ import { ToastProvider, ErrorState, LoadingState } from "@/components/feedback/F
 import { AppShell } from "@/components/layout/AppShell";
 import { HomeDashboard } from "@/features/dashboard/HomeDashboard";
 import { InboxView } from "@/features/inbox/InboxView";
+import { TasksView } from "@/features/tasks/TasksView";
+import { CommitmentsView } from "@/features/commitments/CommitmentsView";
 import { SettingsView } from "@/features/settings/SettingsView";
 import { ModulePlaceholderView } from "@/features/navigation/ModulePlaceholderView";
 import { GlobalSearchDialog } from "@/features/search/GlobalSearchDialog";
@@ -42,6 +44,10 @@ function OperationalWorkspace() {
           <HomeDashboard onOpenQuickCapture={openQuickCapture} />
         ) : activeRoute === "inbox" ? (
           <InboxView onOpenQuickCapture={() => openQuickCapture()} />
+        ) : activeRoute === "tasks" ? (
+          <TasksView />
+        ) : activeRoute === "commitments" ? (
+          <CommitmentsView />
         ) : activeRoute === "settings" ? (
           <SettingsView />
         ) : (

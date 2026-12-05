@@ -72,6 +72,11 @@ export interface NotificationSettings {
   reminderNotifications: boolean;
   upcomingCommitmentNotifications: boolean;
   defaultReminderLeadMinutes: number;
+  missedReminderPolicy?: "deliver_within_grace" | "deliver_all" | "mark_missed";
+  missedReminderGraceMinutes?: number;
+  genericNotificationText?: boolean;
+  autoTaskReminders?: boolean;
+  autoCommitmentReminders?: boolean;
 }
 
 export interface ProductivitySettings {
@@ -191,6 +196,137 @@ export interface InboxListParams {
   direction?: "asc" | "desc";
 }
 
+export type TaskStatus = "TODO" | "IN_PROGRESS" | "BLOCKED" | "COMPLETED" | "CANCELLED";
+export type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+export type RecurrenceFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
+
+export interface TaskItem {
+  id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueAt: string | null;
+  startAt: string | null;
+  estimatedDurationMinutes: number | null;
+  actualDurationMinutes: number | null;
+  categoryId: string | null;
+  parentTaskId: string | null;
+  sourceInboxItemId: string | null;
+  position: number;
+  completedAt: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskCategory {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskTag {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RecurringRule {
+  id: string;
+  taskId: string;
+  frequency: RecurrenceFrequency;
+  intervalValue: number;
+  timezone: string;
+  nextOccurrenceAt: string | null;
+  active: boolean;
+}
+
+export interface TaskDetails {
+  task: TaskItem;
+  tags: TaskTag[];
+  subtaskProgress: { completed: number; total: number };
+  subtasks: TaskItem[];
+  prerequisites: Array<{ id: string; title: string; status: TaskStatus }>;
+  recurrence: RecurringRule | null;
+}
+
+export interface TaskOverview {
+  allActive: number;
+  today: number;
+  upcoming: number;
+  overdue: number;
+  inProgress: number;
+  blocked: number;
+  completed: number;
+  archived: number;
+}
+
+export interface TaskPageResponse {
+  items: TaskItem[];
+  page: PageMetadata;
+}
+
+export type CommitmentType =
+  | "BILL_PAYMENT"
+  | "SUBSCRIPTION"
+  | "INSURANCE"
+  | "RENEWAL"
+  | "APPOINTMENT"
+  | "INTERVIEW"
+  | "FOLLOW_UP"
+  | "DOCUMENT_EXPIRY"
+  | "WARRANTY"
+  | "ASSIGNMENT"
+  | "OTHER";
+
+export type EffectiveCommitmentStatus =
+  | "UPCOMING"
+  | "DUE"
+  | "OVERDUE"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "ARCHIVED";
+
+export interface CommitmentItem {
+  id: string;
+  title: string;
+  description: string;
+  commitmentType: CommitmentType;
+  status: "UPCOMING" | "COMPLETED" | "CANCELLED" | "ARCHIVED";
+  effectiveStatus: EffectiveCommitmentStatus;
+  priority: TaskPriority;
+  amount: number | null;
+  currency: string | null;
+  dueAt: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  sourceInboxItemId: string | null;
+  associatedTaskId: string | null;
+  notes: string;
+  completedAt: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommitmentOverview {
+  total: number;
+  upcoming: number;
+  dueSoon: number;
+  overdue: number;
+  completed: number;
+  archived: number;
+}
+
+export interface CommitmentPageResponse {
+  items: CommitmentItem[];
+  page: PageMetadata;
+}
+
 export interface ApiErrorPayload {
   code: string;
   title: string;
@@ -241,6 +377,199 @@ export interface SystemApiClient {
   reviewInboxItem?(id: string): Promise<InboxItem>;
   archiveInboxItem?(id: string): Promise<InboxItem>;
   deleteInboxItem?(id: string): Promise<void>;
+  /* Tasks */
+  listTasks?(params?: Record<string, string | number | undefined>): Promise<TaskPageResponse>;
+  getTaskOverview?(timezone?: string): Promise<TaskOverview>;
+  getTaskDetails?(id: string): Promise<TaskDetails>;
+  createTask?(payload: Record<string, unknown>): Promise<TaskDetails>;
+  updateTask?(id: string, payload: Record<string, unknown>): Promise<TaskDetails>;
+  completeTask?(id: string): Promise<{ completedTask: TaskItem; nextOccurrence: TaskItem | null }>;
+  reopenTask?(id: string): Promise<TaskDetails>;
+  archiveTask?(id: string): Promise<TaskDetails>;
+  restoreTask?(id: string): Promise<TaskDetails>;
+  deleteTask?(id: string): Promise<void>;
+  createSubtask?(taskId: string, payload: Record<string, unknown>): Promise<TaskDetails>;
+  deleteSubtask?(taskId: string, subtaskId: string): Promise<void>;
+  addTaskDependency?(taskId: string, dependsOnTaskId: string): Promise<TaskDetails>;
+  removeTaskDependency?(taskId: string, dependencyId: string): Promise<TaskDetails>;
+  listTaskCategories?(): Promise<TaskCategory[]>;
+  createTaskCategory?(name: string, description?: string): Promise<TaskCategory>;
+  listTaskTags?(): Promise<TaskTag[]>;
+  createTaskTag?(name: string): Promise<TaskTag>;
+  convertInboxToTask?(inboxId: string, payload: Record<string, unknown>): Promise<TaskDetails>;
+  /* Commitments */
+  listCommitments?(params?: Record<string, string | number | undefined>): Promise<CommitmentPageResponse>;
+  getCommitmentOverview?(): Promise<CommitmentOverview>;
+  getCommitment?(id: string): Promise<CommitmentItem>;
+  createCommitment?(payload: Record<string, unknown>): Promise<CommitmentItem>;
+  updateCommitment?(id: string, payload: Record<string, unknown>): Promise<CommitmentItem>;
+  completeCommitment?(id: string): Promise<CommitmentItem>;
+  reopenCommitment?(id: string): Promise<CommitmentItem>;
+  archiveCommitment?(id: string): Promise<CommitmentItem>;
+  restoreCommitment?(id: string): Promise<CommitmentItem>;
+  deleteCommitment?(id: string): Promise<void>;
+  convertInboxToCommitment?(inboxId: string, payload: Record<string, unknown>): Promise<CommitmentItem>;
+  /* Calendar */
+  getCalendar?(params: {
+    from: string;
+    to: string;
+    timezone?: string;
+    category?: CalendarEventCategory[];
+    priority?: string;
+    includeCompleted?: boolean;
+    q?: string;
+    limit?: number;
+  }): Promise<UnifiedCalendarResponse>;
+  listCalendarEvents?(params?: { from?: string; to?: string; limit?: number }): Promise<CalendarEventItem[]>;
+  getCalendarEvent?(id: string): Promise<CalendarEventItem>;
+  createCalendarEvent?(payload: Record<string, unknown>): Promise<CalendarEventItem>;
+  updateCalendarEvent?(id: string, payload: Record<string, unknown>): Promise<CalendarEventItem>;
+  deleteCalendarEvent?(id: string): Promise<void>;
+  /* Reminders & Notification Center */
+  listReminders?(params?: {
+    status?: string;
+    sourceType?: string;
+    sourceEntityId?: string;
+    includeTerminal?: boolean;
+    limit?: number;
+  }): Promise<ReminderItem[]>;
+  getReminder?(id: string): Promise<ReminderItem>;
+  createReminder?(payload: Record<string, unknown>): Promise<ReminderItem>;
+  updateReminder?(id: string, payload: Record<string, unknown>): Promise<ReminderItem>;
+  snoozeReminder?(id: string, payload: { snoozeUntil?: string; snoozeMinutes?: number }): Promise<ReminderItem>;
+  dismissReminder?(id: string): Promise<ReminderItem>;
+  cancelReminder?(id: string): Promise<ReminderItem>;
+  getReminderDiagnostics?(): Promise<ReminderDiagnostics>;
+  reportNotificationPermission?(payload: {
+    nativeAvailable: boolean;
+    permissionState: string;
+  }): Promise<ReminderDiagnostics>;
+  runReminderSchedulerNow?(): Promise<{ deliveredCount: number; diagnostics: ReminderDiagnostics }>;
+  listNotifications?(params?: {
+    status?: string;
+    includeDismissed?: boolean;
+    pendingNativeOnly?: boolean;
+    limit?: number;
+  }): Promise<AppNotificationItem[]>;
+  markNotificationRead?(id: string): Promise<AppNotificationItem>;
+  dismissNotification?(id: string): Promise<AppNotificationItem>;
+  markNotificationNativeDelivered?(id: string): Promise<void>;
+}
+
+export type CalendarEventCategory =
+  | "TASK"
+  | "TASK_DEADLINE"
+  | "COMMITMENT"
+  | "APPOINTMENT"
+  | "INTERVIEW"
+  | "REMINDER"
+  | "PERSONAL_EVENT";
+
+export interface CalendarEventItem {
+  id: string;
+  title: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  timezone: string;
+  location: string;
+  category: string;
+  color: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CalendarEntryItem {
+  id: string;
+  sourceType: string;
+  sourceEntityId: string;
+  category: CalendarEventCategory;
+  title: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  dateOnly: boolean;
+  completed: boolean;
+  status: string;
+  priority: string | null;
+  location: string;
+  color: string;
+  amount: number | null;
+  currency: string | null;
+}
+
+export interface UnifiedCalendarResponse {
+  from: string;
+  to: string;
+  timezone: string;
+  totalEntries: number;
+  entries: CalendarEntryItem[];
+}
+
+export type ReminderSourceType = "TASK" | "TASK_DEADLINE" | "COMMITMENT" | "CALENDAR_EVENT" | "CUSTOM";
+export type ReminderStatus =
+  | "SCHEDULED"
+  | "PROCESSING"
+  | "DELIVERED"
+  | "DISMISSED"
+  | "SNOOZED"
+  | "FAILED"
+  | "CANCELLED";
+export type ReminderEffectiveStatus = ReminderStatus | "DUE";
+
+export interface ReminderItem {
+  id: string;
+  title: string;
+  message: string;
+  sourceType: ReminderSourceType;
+  sourceEntityId: string | null;
+  scheduledAt: string;
+  timezone: string;
+  scheduleKind: "FIXED_INSTANT" | "WALL_CLOCK" | "DATE_ONLY";
+  status: ReminderStatus;
+  effectiveStatus: ReminderEffectiveStatus;
+  deliveryChannel: "IN_APP" | "NATIVE_DESKTOP" | "BOTH";
+  repeatFrequency: RecurrenceFrequency | null;
+  repeatInterval: number;
+  repeatActive: boolean;
+  attempts: number;
+  maxAttempts: number;
+  lastAttemptAt: string | null;
+  lastError: string | null;
+  deliveredAt: string | null;
+  dismissedAt: string | null;
+  snoozedUntil: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AppNotificationItem {
+  id: string;
+  reminderId: string | null;
+  title: string;
+  body: string;
+  sourceType: ReminderSourceType;
+  sourceEntityId: string | null;
+  status: "UNREAD" | "READ" | "DISMISSED";
+  nativeDelivered: boolean;
+  deliveredAt: string;
+  readAt: string | null;
+  dismissedAt: string | null;
+  createdAt: string;
+}
+
+export interface ReminderDiagnostics {
+  schedulerStatus: string;
+  pendingCount: number;
+  dueCount: number;
+  failedCount: number;
+  unreadNotificationCount: number;
+  lastSchedulerRunAt: string | null;
+  nativeAdapterName: string;
+  nativeNotificationAvailable: boolean;
+  notificationPermissionState: string;
 }
 
 export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
@@ -269,6 +598,11 @@ export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
     reminderNotifications: true,
     upcomingCommitmentNotifications: true,
     defaultReminderLeadMinutes: 15,
+    missedReminderPolicy: "deliver_within_grace",
+    missedReminderGraceMinutes: 60,
+    genericNotificationText: false,
+    autoTaskReminders: false,
+    autoCommitmentReminders: false,
   },
   productivity: {
     defaultTaskDurationMinutes: 30,
@@ -430,6 +764,248 @@ export function createSystemApiClient(baseUrl: string, token: string): SystemApi
         }
       );
       if (!response.ok) throw await parseError(response);
+    },
+    /* Tasks */
+    listTasks: (params = {}) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      }
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<TaskPageResponse>(`/api/v1/tasks${s}`);
+    },
+    getTaskOverview: (timezone = "UTC") =>
+      requestJson<TaskOverview>(`/api/v1/tasks/overview?timezone=${encodeURIComponent(timezone)}`),
+    getTaskDetails: (id) => requestJson<TaskDetails>(`/api/v1/tasks/${encodeURIComponent(id)}`),
+    createTask: (payload) =>
+      requestJson<TaskDetails>("/api/v1/tasks", { method: "POST", body: JSON.stringify(payload) }),
+    updateTask: (id, payload) =>
+      requestJson<TaskDetails>(`/api/v1/tasks/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    completeTask: (id) =>
+      requestJson(`/api/v1/tasks/${encodeURIComponent(id)}/complete`, { method: "POST" }),
+    reopenTask: (id) =>
+      requestJson<TaskDetails>(`/api/v1/tasks/${encodeURIComponent(id)}/reopen`, { method: "POST" }),
+    archiveTask: (id) =>
+      requestJson<TaskDetails>(`/api/v1/tasks/${encodeURIComponent(id)}/archive`, { method: "POST" }),
+    restoreTask: (id) =>
+      requestJson<TaskDetails>(`/api/v1/tasks/${encodeURIComponent(id)}/restore`, { method: "POST" }),
+    deleteTask: async (id) => {
+      const resp = await fetch(`${normalizedBase}/api/v1/tasks/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { "X-DayFlow-Token": token },
+        credentials: "omit",
+      });
+      if (!resp.ok) throw await parseError(resp);
+    },
+    createSubtask: (taskId, payload) =>
+      requestJson<TaskDetails>(`/api/v1/tasks/${encodeURIComponent(taskId)}/subtasks`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    deleteSubtask: async (taskId, subtaskId) => {
+      const resp = await fetch(
+        `${normalizedBase}/api/v1/tasks/${encodeURIComponent(taskId)}/subtasks/${encodeURIComponent(subtaskId)}`,
+        { method: "DELETE", headers: { "X-DayFlow-Token": token }, credentials: "omit" }
+      );
+      if (!resp.ok) throw await parseError(resp);
+    },
+    addTaskDependency: (taskId, dependsOnTaskId) =>
+      requestJson<TaskDetails>(`/api/v1/tasks/${encodeURIComponent(taskId)}/dependencies`, {
+        method: "POST",
+        body: JSON.stringify({ dependsOnTaskId }),
+      }),
+    removeTaskDependency: (taskId, dependencyId) =>
+      requestJson<TaskDetails>(
+        `/api/v1/tasks/${encodeURIComponent(taskId)}/dependencies/${encodeURIComponent(dependencyId)}`,
+        { method: "DELETE" }
+      ),
+    listTaskCategories: () => requestJson<TaskCategory[]>("/api/v1/task-categories"),
+    createTaskCategory: (name, description = "") =>
+      requestJson<TaskCategory>("/api/v1/task-categories", {
+        method: "POST",
+        body: JSON.stringify({ name, description }),
+      }),
+    listTaskTags: () => requestJson<TaskTag[]>("/api/v1/task-tags"),
+    createTaskTag: (name) =>
+      requestJson<TaskTag>("/api/v1/task-tags", { method: "POST", body: JSON.stringify({ name }) }),
+    convertInboxToTask: (inboxId, payload) =>
+      requestJson<TaskDetails>(`/api/v1/inbox/${encodeURIComponent(inboxId)}/convert/task`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    /* Commitments */
+    listCommitments: (params = {}) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      }
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<CommitmentPageResponse>(`/api/v1/commitments${s}`);
+    },
+    getCommitmentOverview: () => requestJson<CommitmentOverview>("/api/v1/commitments/overview"),
+    getCommitment: (id) => requestJson<CommitmentItem>(`/api/v1/commitments/${encodeURIComponent(id)}`),
+    createCommitment: (payload) =>
+      requestJson<CommitmentItem>("/api/v1/commitments", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateCommitment: (id, payload) =>
+      requestJson<CommitmentItem>(`/api/v1/commitments/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    completeCommitment: (id) =>
+      requestJson<CommitmentItem>(`/api/v1/commitments/${encodeURIComponent(id)}/complete`, {
+        method: "POST",
+      }),
+    reopenCommitment: (id) =>
+      requestJson<CommitmentItem>(`/api/v1/commitments/${encodeURIComponent(id)}/reopen`, {
+        method: "POST",
+      }),
+    archiveCommitment: (id) =>
+      requestJson<CommitmentItem>(`/api/v1/commitments/${encodeURIComponent(id)}/archive`, {
+        method: "POST",
+      }),
+    restoreCommitment: (id) =>
+      requestJson<CommitmentItem>(`/api/v1/commitments/${encodeURIComponent(id)}/restore`, {
+        method: "POST",
+      }),
+    deleteCommitment: async (id) => {
+      const resp = await fetch(`${normalizedBase}/api/v1/commitments/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { "X-DayFlow-Token": token },
+        credentials: "omit",
+      });
+      if (!resp.ok) throw await parseError(resp);
+    },
+    convertInboxToCommitment: (inboxId, payload) =>
+      requestJson<CommitmentItem>(`/api/v1/inbox/${encodeURIComponent(inboxId)}/convert/commitment`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    /* Calendar */
+    getCalendar: (params) => {
+      const qs = new URLSearchParams();
+      qs.set("from", params.from);
+      qs.set("to", params.to);
+      if (params.timezone) qs.set("timezone", params.timezone);
+      if (params.category && params.category.length > 0) {
+        for (const c of params.category) qs.append("category", c);
+      }
+      if (params.priority) qs.set("priority", params.priority);
+      if (params.includeCompleted !== undefined) {
+        qs.set("includeCompleted", String(params.includeCompleted));
+      }
+      if (params.q) qs.set("q", params.q);
+      if (params.limit !== undefined) qs.set("limit", String(params.limit));
+      return requestJson<UnifiedCalendarResponse>(`/api/v1/calendar?${qs.toString()}`);
+    },
+    listCalendarEvents: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.from) qs.set("from", params.from);
+      if (params.to) qs.set("to", params.to);
+      if (params.limit !== undefined) qs.set("limit", String(params.limit));
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<CalendarEventItem[]>(`/api/v1/calendar/events${s}`);
+    },
+    getCalendarEvent: (id) =>
+      requestJson<CalendarEventItem>(`/api/v1/calendar/events/${encodeURIComponent(id)}`),
+    createCalendarEvent: (payload) =>
+      requestJson<CalendarEventItem>("/api/v1/calendar/events", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateCalendarEvent: (id, payload) =>
+      requestJson<CalendarEventItem>(`/api/v1/calendar/events/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    deleteCalendarEvent: async (id) => {
+      const resp = await fetch(`${normalizedBase}/api/v1/calendar/events/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { "X-DayFlow-Token": token },
+        credentials: "omit",
+      });
+      if (!resp.ok) throw await parseError(resp);
+    },
+    /* Reminders & Notification Center */
+    listReminders: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.status) qs.set("status", params.status);
+      if (params.sourceType) qs.set("sourceType", params.sourceType);
+      if (params.sourceEntityId) qs.set("sourceEntityId", params.sourceEntityId);
+      if (params.includeTerminal !== undefined) {
+        qs.set("includeTerminal", String(params.includeTerminal));
+      }
+      if (params.limit !== undefined) qs.set("limit", String(params.limit));
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<ReminderItem[]>(`/api/v1/reminders${s}`);
+    },
+    getReminder: (id) => requestJson<ReminderItem>(`/api/v1/reminders/${encodeURIComponent(id)}`),
+    createReminder: (payload) =>
+      requestJson<ReminderItem>("/api/v1/reminders", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateReminder: (id, payload) =>
+      requestJson<ReminderItem>(`/api/v1/reminders/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    snoozeReminder: (id, payload) =>
+      requestJson<ReminderItem>(`/api/v1/reminders/${encodeURIComponent(id)}/snooze`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    dismissReminder: (id) =>
+      requestJson<ReminderItem>(`/api/v1/reminders/${encodeURIComponent(id)}/dismiss`, {
+        method: "POST",
+      }),
+    cancelReminder: (id) =>
+      requestJson<ReminderItem>(`/api/v1/reminders/${encodeURIComponent(id)}/cancel`, {
+        method: "POST",
+      }),
+    getReminderDiagnostics: () => requestJson<ReminderDiagnostics>("/api/v1/reminders/diagnostics"),
+    reportNotificationPermission: (payload) =>
+      requestJson<ReminderDiagnostics>("/api/v1/reminders/diagnostics/permission", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    runReminderSchedulerNow: () =>
+      requestJson<{ deliveredCount: number; diagnostics: ReminderDiagnostics }>(
+        "/api/v1/reminders/diagnostics/run-now",
+        { method: "POST" }
+      ),
+    listNotifications: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.status) qs.set("status", params.status);
+      if (params.includeDismissed !== undefined) {
+        qs.set("includeDismissed", String(params.includeDismissed));
+      }
+      if (params.pendingNativeOnly !== undefined) {
+        qs.set("pendingNativeOnly", String(params.pendingNativeOnly));
+      }
+      if (params.limit !== undefined) qs.set("limit", String(params.limit));
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<AppNotificationItem[]>(`/api/v1/notifications${s}`);
+    },
+    markNotificationRead: (id) =>
+      requestJson<AppNotificationItem>(`/api/v1/notifications/${encodeURIComponent(id)}/read`, {
+        method: "POST",
+      }),
+    dismissNotification: (id) =>
+      requestJson<AppNotificationItem>(`/api/v1/notifications/${encodeURIComponent(id)}/dismiss`, {
+        method: "POST",
+      }),
+    markNotificationNativeDelivered: async (id) => {
+      const resp = await fetch(
+        `${normalizedBase}/api/v1/notifications/${encodeURIComponent(id)}/native-delivered`,
+        { method: "POST", headers: { "X-DayFlow-Token": token }, credentials: "omit" }
+      );
+      if (!resp.ok) throw await parseError(resp);
     },
   };
 }
