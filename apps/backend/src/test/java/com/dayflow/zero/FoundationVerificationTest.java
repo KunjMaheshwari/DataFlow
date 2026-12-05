@@ -3,35 +3,39 @@ package com.dayflow.zero;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.dayflow.zero.common.DataDirectoryEnvironmentPostProcessor;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Phase 0 independent verification test:
- * Validates Spring Boot startup, SQLite JDBC connectivity, Flyway migration execution,
- * PRAGMA enforcement (WAL, foreign_keys, synchronous, busy_timeout), FTS5 search,
- * and transaction rollback behavior against a real SQLite database file.
+ * Verifies data directory auto-creation + POSIX 0700 permissions, Spring Boot startup,
+ * SQLite JDBC PRAGMAs, Flyway V1 migration, SQLite-aware DataIntegrityViolationException
+ * translation, FTS5 search, and transaction rollback.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
 class FoundationVerificationTest {
 
     private static final Path TEMP_DATA_DIR;
 
     static {
         try {
-            TEMP_DATA_DIR = Files.createTempDirectory("dayflow-phase0-verify-");
-            Files.createDirectories(TEMP_DATA_DIR.resolve("db"));
-            TEMP_DATA_DIR.toFile().deleteOnExit();
+            // Deliberately do NOT pre-create db/ — DataDirectoryEnvironmentPostProcessor must create it
+            TEMP_DATA_DIR = Files.createTempDirectory("dayflow-phase1-verify-").resolve("workspace");
+            TEMP_DATA_DIR.getParent().toFile().deleteOnExit();
         } catch (Exception e) {
-            throw new IllegalStateException("Failed to create temp data directory", e);
+            throw new IllegalStateException("Failed to create temp base directory", e);
         }
     }
 
@@ -47,6 +51,19 @@ class FoundationVerificationTest {
     private TransactionTemplate transactionTemplate;
 
     @Test
+    void shouldCreateDataDirectoriesWithRestrictivePermissions() throws Exception {
+        assertThat(Files.isDirectory(TEMP_DATA_DIR)).isTrue();
+        for (String sub : DataDirectoryEnvironmentPostProcessor.REQUIRED_SUBDIRS) {
+            Path dir = TEMP_DATA_DIR.resolve(sub);
+            assertThat(Files.isDirectory(dir)).isTrue();
+            if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+                String perms = PosixFilePermissions.toString(Files.getPosixFilePermissions(dir));
+                assertThat(perms).isEqualTo("rwx------");
+            }
+        }
+    }
+
+    @Test
     void shouldApplyFlywayMigrationAndEnforceSqlitePragmas() {
         String journalMode = jdbcClient.sql("PRAGMA journal_mode").query(String.class).single();
         Integer foreignKeys = jdbcClient.sql("PRAGMA foreign_keys").query(Integer.class).single();
@@ -56,7 +73,7 @@ class FoundationVerificationTest {
 
         assertThat(journalMode).isEqualToIgnoringCase("wal");
         assertThat(foreignKeys).isEqualTo(1);
-        assertThat(synchronous).isEqualTo(2); // 2 = FULL
+        assertThat(synchronous).isEqualTo(2);
         assertThat(busyTimeout).isEqualTo(5000);
         assertThat(integrity).isEqualTo("ok");
 
@@ -68,7 +85,7 @@ class FoundationVerificationTest {
     }
 
     @Test
-    void shouldEnforceForeignKeyConstraints() {
+    void shouldTranslateForeignKeyViolationToDataIntegrityViolationException() {
         assertThatThrownBy(() -> jdbcClient
                         .sql("""
                                 INSERT INTO task_checklist_items
@@ -77,7 +94,7 @@ class FoundationVerificationTest {
                                         '2026-12-05T00:00:00.000Z', '2026-12-05T00:00:00.000Z')
                                 """)
                         .update())
-                .isInstanceOf(DataAccessException.class)
+                .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("SQLITE_CONSTRAINT_FOREIGNKEY");
     }
 

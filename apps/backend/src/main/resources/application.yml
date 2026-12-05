@@ -21,9 +21,15 @@ server:
   shutdown: graceful
 
 dayflow:
+  version: 0.1.0
   data-dir: ${DAYFLOW_DATA_DIR:${user.home}/.dayflow-zero}
   security:
+    token-source: STDIN
     session-token: ${DAYFLOW_SESSION_TOKEN:}
+    allow-dev-origins: false
+  lifecycle:
+    watch-stdin-eof: true
+    parent-pid: -1
   ocr:
     tesseract-path: ${DAYFLOW_TESSERACT_PATH:tesseract}
     timeout-seconds: 30
@@ -40,3 +46,24 @@ spring:
 server:
   address: 127.0.0.1
   port: 18420
+
+dayflow:
+  security:
+    token-source: PROPERTY
+    allow-dev-origins: true
+  lifecycle:
+    watch-stdin-eof: false
+
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+
+dayflow:
+  security:
+    token-source: PROPERTY
+    session-token: test-session-token-0000000000000000000000000000000000000000000000
+    allow-dev-origins: false
+  lifecycle:
+    watch-stdin-eof: false

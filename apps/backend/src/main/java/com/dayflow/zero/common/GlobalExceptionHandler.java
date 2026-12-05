@@ -1,0 +1,95 @@
+package com.dayflow.zero.common;
+
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private static final MediaType PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON;
+
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ApiError> handleApiException(ApiException ex) {
+        ApiError body = ApiError.of(ex.getCode(), ex.getTitle(), ex.getStatus().value(), ex.getMessage());
+        return ResponseEntity.status(ex.getStatus()).contentType(PROBLEM_JSON).body(body);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
+        List<ApiError.FieldErrorDetail> fields = ex.getBindingResult().getFieldErrors().stream()
+                .map(fe -> new ApiError.FieldErrorDetail(
+                        fe.getField(),
+                        fe.getDefaultMessage() != null ? fe.getDefaultMessage() : "Invalid value"))
+                .toList();
+        ApiError body = ApiError.withFieldErrors(
+                "VALIDATION_ERROR",
+                "Request validation failed",
+                HttpStatus.BAD_REQUEST.value(),
+                "One or more fields failed validation.",
+                fields);
+        return ResponseEntity.badRequest().contentType(PROBLEM_JSON).body(body);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        ApiError body = ApiError.of(
+                "VALIDATION_ERROR",
+                "Malformed JSON request body",
+                HttpStatus.BAD_REQUEST.value(),
+                "The request body could not be parsed as valid JSON.");
+        return ResponseEntity.badRequest().contentType(PROBLEM_JSON).body(body);
+    }
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ResponseEntity<ApiError> handleDuplicateKey(DuplicateKeyException ex) {
+        ApiError body = ApiError.of(
+                "CONFLICT",
+                "Resource already exists",
+                HttpStatus.CONFLICT.value(),
+                "A record with the same unique key already exists.");
+        return ResponseEntity.status(HttpStatus.CONFLICT).contentType(PROBLEM_JSON).body(body);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleIntegrityViolation(DataIntegrityViolationException ex) {
+        ApiError body = ApiError.of(
+                "CONFLICT",
+                "Database integrity constraint violated",
+                HttpStatus.CONFLICT.value(),
+                "The requested operation violates a relational integrity constraint.");
+        return ResponseEntity.status(HttpStatus.CONFLICT).contentType(PROBLEM_JSON).body(body);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiError> handleNotFound(NoResourceFoundException ex) {
+        ApiError body = ApiError.of(
+                "NOT_FOUND",
+                "Endpoint not found",
+                HttpStatus.NOT_FOUND.value(),
+                "The requested resource does not exist.");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(PROBLEM_JSON).body(body);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
+        log.error("Unhandled backend exception", ex);
+        ApiError body = ApiError.of(
+                "INTERNAL_ERROR",
+                "Internal server error",
+                HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                "An unexpected local backend error occurred.");
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).contentType(PROBLEM_JSON).body(body);
+    }
+}
