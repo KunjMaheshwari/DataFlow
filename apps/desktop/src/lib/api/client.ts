@@ -464,6 +464,186 @@ export interface SystemApiClient {
   }): Promise<DashboardProductivityMetrics>;
   getDashboardToday?(timezone?: string): Promise<TodayDashboardView>;
   getDashboardUpcoming?(days?: number, timezone?: string): Promise<UpcomingDashboardView>;
+  /* Personal Admin & Financial Obligations */
+  getFinancialOverview?(): Promise<FinancialOverview>;
+  getSubscriptionSummary?(): Promise<SubscriptionSummary>;
+  listObligations?(params?: {
+    category?: string;
+    status?: string;
+    currency?: string;
+    includeArchived?: boolean;
+    limit?: number;
+  }): Promise<FinancialObligationItem[]>;
+  getObligationDetails?(id: string): Promise<ObligationDetails>;
+  createObligation?(payload: Record<string, unknown>): Promise<FinancialObligationItem>;
+  updateObligation?(id: string, payload: Record<string, unknown>): Promise<FinancialObligationItem>;
+  archiveObligation?(id: string): Promise<FinancialObligationItem>;
+  recordPayment?(obligationId: string, payload: Record<string, unknown>): Promise<RecordPaymentResult>;
+  listPaymentHistory?(obligationId?: string, limit?: number): Promise<PaymentRecordItem[]>;
+  correctPayment?(paymentId: string, payload: Record<string, unknown>): Promise<ObligationDetails>;
+  listSubscriptions?(params?: { status?: string; includeArchived?: boolean }): Promise<SubscriptionItem[]>;
+  createSubscription?(payload: Record<string, unknown>): Promise<SubscriptionItem>;
+  updateSubscription?(id: string, payload: Record<string, unknown>): Promise<SubscriptionItem>;
+  cancelSubscription?(id: string): Promise<SubscriptionItem>;
+  archiveSubscription?(id: string): Promise<SubscriptionItem>;
+}
+
+export type ObligationCategory =
+  | "UTILITIES"
+  | "HOUSING"
+  | "TELECOM"
+  | "CREDIT_CARD"
+  | "LOAN_EMI"
+  | "INSURANCE"
+  | "MAINTENANCE"
+  | "EDUCATION"
+  | "TAX"
+  | "HEALTHCARE"
+  | "OTHER";
+
+export type BillingFrequency =
+  | "ONE_TIME"
+  | "WEEKLY"
+  | "MONTHLY"
+  | "QUARTERLY"
+  | "HALF_YEARLY"
+  | "YEARLY";
+
+export type ObligationEffectiveStatus =
+  | "UNPAID"
+  | "PARTIALLY_PAID"
+  | "PAID"
+  | "OVERDUE"
+  | "CANCELLED";
+
+export interface FinancialObligationItem {
+  id: string;
+  recurrenceGroupId: string;
+  name: string;
+  category: ObligationCategory;
+  description: string;
+  amount: number;
+  variableAmount: boolean;
+  currency: string;
+  dueDate: string;
+  billingFrequency: BillingFrequency;
+  status: string;
+  effectiveStatus: ObligationEffectiveStatus;
+  totalPaid: number;
+  remainingBalance: number;
+  paymentMethod: string;
+  provider: string;
+  notes: string;
+  startDate: string;
+  endDate: string | null;
+  reminderDaysBefore: number[];
+  remindIfOverdue: boolean;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentRecordItem {
+  id: string;
+  obligationId: string;
+  amountPaid: number;
+  currency: string;
+  paymentDate: string;
+  paymentMethod: string;
+  transactionReference: string;
+  notes: string;
+  recordStatus: "RECORDED" | "REVERSED" | "CORRECTION";
+  correctsPaymentId: string | null;
+  idempotencyKey: string | null;
+  createdAt: string;
+}
+
+export interface ObligationDetails {
+  obligation: FinancialObligationItem;
+  payments: PaymentRecordItem[];
+}
+
+export interface RecordPaymentResult {
+  payment: PaymentRecordItem;
+  updatedObligation: FinancialObligationItem;
+  nextRecurrenceObligation: FinancialObligationItem | null;
+}
+
+export interface SubscriptionItem {
+  id: string;
+  name: string;
+  provider: string;
+  category: string;
+  amount: number;
+  currency: string;
+  billingCycle: BillingFrequency;
+  startDate: string;
+  nextBillingDate: string;
+  renewalDate: string;
+  autoRenewal: boolean;
+  paymentMethod: string;
+  status: "ACTIVE" | "CANCELLED" | "ARCHIVED";
+  cancelledAt: string | null;
+  archivedAt: string | null;
+  notes: string;
+  lastReviewedAt: string | null;
+  potentiallyForgotten: boolean;
+  estimatedMonthlyAmount: number;
+  estimatedAnnualAmount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CurrencyTotals {
+  currency: string;
+  totalOutstanding: number;
+  dueToday: number;
+  dueThisWeek: number;
+  overdueAmount: number;
+  paidThisMonth: number;
+  estimatedMonthlySubscriptions: number;
+  estimatedAnnualSubscriptions: number;
+}
+
+export interface FinancialOverview {
+  asOfDate: string;
+  activeObligationsCount: number;
+  dueTodayCount: number;
+  dueThisWeekCount: number;
+  overdueCount: number;
+  partiallyPaidCount: number;
+  paidThisMonthCount: number;
+  paymentCompletionRatePercent: number;
+  activeSubscriptionsCount: number;
+  upcomingRenewalsCount: number;
+  cancelledSubscriptionsCount: number;
+  potentiallyForgottenSubscriptionsCount: number;
+  totalsByCurrency: Record<string, CurrencyTotals>;
+  categoryBreakdown: Array<{
+    category: string;
+    currency: string;
+    totalDue: number;
+    totalPaid: number;
+  }>;
+  upcomingDeadlines: Array<{
+    id: string;
+    itemType: "OBLIGATION" | "SUBSCRIPTION";
+    title: string;
+    category: string;
+    date: string;
+    amount: number;
+    currency: string;
+    status: string;
+  }>;
+}
+
+export interface SubscriptionSummary {
+  activeCount: number;
+  cancelledCount: number;
+  upcomingRenewalsNext30Days: number;
+  potentiallyForgottenCount: number;
+  estimatedMonthlyByCurrency: Record<string, number>;
+  estimatedAnnualByCurrency: Record<string, number>;
 }
 
 export interface DashboardDailySummary {
@@ -1173,5 +1353,78 @@ export function createSystemApiClient(baseUrl: string, token: string): SystemApi
       if (timezone) qs.set("timezone", timezone);
       return requestJson<UpcomingDashboardView>(`/api/v1/dashboard/upcoming?${qs.toString()}`);
     },
+    /* Personal Admin */
+    getFinancialOverview: () => requestJson<FinancialOverview>("/api/v1/personal-admin/overview"),
+    getSubscriptionSummary: () =>
+      requestJson<SubscriptionSummary>("/api/v1/personal-admin/subscriptions/summary"),
+    listObligations: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.category) qs.set("category", params.category);
+      if (params.status) qs.set("status", params.status);
+      if (params.currency) qs.set("currency", params.currency);
+      if (params.includeArchived !== undefined) qs.set("includeArchived", String(params.includeArchived));
+      if (params.limit !== undefined) qs.set("limit", String(params.limit));
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<FinancialObligationItem[]>(`/api/v1/personal-admin/obligations${s}`);
+    },
+    getObligationDetails: (id) =>
+      requestJson<ObligationDetails>(`/api/v1/personal-admin/obligations/${encodeURIComponent(id)}`),
+    createObligation: (payload) =>
+      requestJson<FinancialObligationItem>("/api/v1/personal-admin/obligations", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateObligation: (id, payload) =>
+      requestJson<FinancialObligationItem>(
+        `/api/v1/personal-admin/obligations/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify(payload) }
+      ),
+    archiveObligation: (id) =>
+      requestJson<FinancialObligationItem>(
+        `/api/v1/personal-admin/obligations/${encodeURIComponent(id)}/archive`,
+        { method: "POST" }
+      ),
+    recordPayment: (obligationId, payload) =>
+      requestJson<RecordPaymentResult>(
+        `/api/v1/personal-admin/obligations/${encodeURIComponent(obligationId)}/payments`,
+        { method: "POST", body: JSON.stringify(payload) }
+      ),
+    listPaymentHistory: (obligationId, limit = 100) => {
+      const qs = new URLSearchParams({ limit: String(limit) });
+      if (obligationId) qs.set("obligationId", obligationId);
+      return requestJson<PaymentRecordItem[]>(`/api/v1/personal-admin/payments?${qs.toString()}`);
+    },
+    correctPayment: (paymentId, payload) =>
+      requestJson<ObligationDetails>(
+        `/api/v1/personal-admin/payments/${encodeURIComponent(paymentId)}/correct`,
+        { method: "POST", body: JSON.stringify(payload) }
+      ),
+    listSubscriptions: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.status) qs.set("status", params.status);
+      if (params.includeArchived !== undefined) qs.set("includeArchived", String(params.includeArchived));
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<SubscriptionItem[]>(`/api/v1/personal-admin/subscriptions${s}`);
+    },
+    createSubscription: (payload) =>
+      requestJson<SubscriptionItem>("/api/v1/personal-admin/subscriptions", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateSubscription: (id, payload) =>
+      requestJson<SubscriptionItem>(
+        `/api/v1/personal-admin/subscriptions/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify(payload) }
+      ),
+    cancelSubscription: (id) =>
+      requestJson<SubscriptionItem>(
+        `/api/v1/personal-admin/subscriptions/${encodeURIComponent(id)}/cancel`,
+        { method: "POST" }
+      ),
+    archiveSubscription: (id) =>
+      requestJson<SubscriptionItem>(
+        `/api/v1/personal-admin/subscriptions/${encodeURIComponent(id)}/archive`,
+        { method: "POST" }
+      ),
   };
 }
