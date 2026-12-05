@@ -41,7 +41,7 @@ export function NotificationCenterDrawer({
   onClose,
   onNavigateRoute,
 }: NotificationCenterDrawerProps) {
-  const { client } = useBackendRuntime();
+  const { apiClient: client } = useBackendRuntime();
   const { settings } = useSettings();
   const { notify } = useToast();
   const { notifications, reminders, diagnostics, nativeStatus, refresh } = useReminders();
@@ -320,7 +320,7 @@ export function NotificationCenterDrawer({
                           r.effectiveStatus === "DUE"
                             ? "warning"
                             : r.status === "FAILED"
-                              ? "danger"
+                              ? "error"
                               : "neutral"
                         }
                       >

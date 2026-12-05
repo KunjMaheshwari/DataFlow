@@ -21,6 +21,7 @@ import { Badge, Card, PageHeader, SectionHeader, Table } from "@/components/ui/S
 import { ErrorState, LoadingState, useToast } from "@/components/feedback/Feedback";
 import { useBackendRuntime } from "@/features/runtime/BackendProvider";
 import { useSettings } from "@/features/settings/SettingsProvider";
+import { useReminders } from "@/features/reminders/ReminderProvider";
 import { ProfileSection } from "@/features/settings/ProfileSection";
 import type {
   AccentColor,
@@ -94,6 +95,7 @@ export function SettingsView() {
   const runtime = useBackendRuntime();
   const { settings, hydrated, loading, saving, error, refresh, updateCategory, resetSettings } =
     useSettings();
+  const { nativeStatus, sendTestNotification } = useReminders();
   const { notify } = useToast();
 
   const [section, setSection] = useState<SettingsSectionId>("profile");
@@ -629,8 +631,29 @@ export function SettingsView() {
               <Card padding="md" className="max-w-2xl space-y-4">
                 <SectionHeader
                   title="Notification Preferences"
-                  meta="Configuration only — native reminder delivery arrives in Phase 6/7"
+                  meta={`Local OS notifications (${nativeStatus.platform}): ${nativeStatus.permission}`}
                 />
+
+                <div className="p-3 rounded-[var(--radius-md)] bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-medium text-[var(--text-primary)]">
+                      Native Desktop Permission:{" "}
+                      <span className="font-mono uppercase">{nativeStatus.permission}</span>
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {nativeStatus.permission === "denied"
+                        ? "OS permission is denied. Alerts still appear in the in-app Notification Center."
+                        : "Local notifications run offline without any cloud push service."}
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    onClick={() => void sendTestNotification()}
+                  >
+                    Send Test
+                  </Button>
+                </div>
 
                 {[
                   {
@@ -705,6 +728,105 @@ export function SettingsView() {
                     }
                   />
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--border-subtle)]">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="notif-missed-policy"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Missed Reminder Recovery Policy
+                    </label>
+                    <Select
+                      id="notif-missed-policy"
+                      value={draft.notifications.missedReminderPolicy ?? "deliver_within_grace"}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          notifications: {
+                            ...d.notifications,
+                            missedReminderPolicy: e.target.value as
+                              | "deliver_within_grace"
+                              | "deliver_all"
+                              | "mark_missed",
+                          },
+                        }))
+                      }
+                      options={[
+                        { value: "deliver_within_grace", label: "Deliver within grace window" },
+                        { value: "deliver_all", label: "Deliver all missed reminders" },
+                        { value: "mark_missed", label: "Dismiss overdue missed reminders" },
+                      ]}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="notif-grace-minutes"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Grace Window (minutes, 5–1440)
+                    </label>
+                    <Input
+                      id="notif-grace-minutes"
+                      type="number"
+                      min={5}
+                      max={1440}
+                      value={draft.notifications.missedReminderGraceMinutes ?? 60}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          notifications: {
+                            ...d.notifications,
+                            missedReminderGraceMinutes: Number(e.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                {[
+                  {
+                    id: "notif-generic-text",
+                    key: "genericNotificationText" as const,
+                    label: "Privacy Mode (Generic Notification Text)",
+                    desc: "Hide sensitive task/commitment titles in OS notification banners.",
+                  },
+                  {
+                    id: "notif-auto-tasks",
+                    key: "autoTaskReminders" as const,
+                    label: "Automatic Task Deadline Reminders",
+                    desc: "Automatically schedule a default reminder when creating tasks with due dates.",
+                  },
+                  {
+                    id: "notif-auto-commitments",
+                    key: "autoCommitmentReminders" as const,
+                    label: "Automatic Commitment Reminders",
+                    desc: "Automatically schedule a default reminder when creating new commitments.",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-4 py-1.5 border-t border-[var(--border-subtle)]"
+                  >
+                    <div>
+                      <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                        {item.label}
+                      </p>
+                      <p className="text-xs text-[var(--text-muted)]">{item.desc}</p>
+                    </div>
+                    <Switch
+                      id={item.id}
+                      checked={Boolean(draft.notifications[item.key])}
+                      onChange={(checked) =>
+                        setDraft((d) => ({
+                          ...d,
+                          notifications: { ...d.notifications, [item.key]: checked },
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
 
                 {renderCategoryFooter("notifications")}
               </Card>

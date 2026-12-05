@@ -19,6 +19,8 @@ interface HeaderProps {
   activeRoute: NavRouteId;
   onOpenSearch: () => void;
   onOpenQuickCapture: () => void;
+  onOpenNotifications?: () => void;
+  unreadNotificationCount?: number;
   onSelectRoute: (id: NavRouteId) => void;
 }
 
@@ -26,6 +28,8 @@ export function Header({
   activeRoute,
   onOpenSearch,
   onOpenQuickCapture,
+  onOpenNotifications,
+  unreadNotificationCount = 0,
   onSelectRoute,
 }: HeaderProps) {
   const destination = getDestination(activeRoute);
@@ -102,21 +106,42 @@ export function Header({
           <span className="hidden sm:inline">Capture</span>
         </Button>
 
-        {/* Reminders / Notifications Placeholder */}
-        <Tooltip content="Local reminders (Phase 6)" side="bottom">
-          <IconButton
-            label="Notifications and reminders"
-            size="sm"
-            onClick={() =>
-              notify({
-                title: "No active local reminders",
-                description: "Native desktop reminder scheduling arrives in Phase 6.",
-                tone: "info",
-              })
-            }
-          >
-            <Bell size={15} />
-          </IconButton>
+        {/* Reminders & Notification Center */}
+        <Tooltip
+          content={
+            unreadNotificationCount > 0
+              ? `${unreadNotificationCount} unread notification${unreadNotificationCount === 1 ? "" : "s"}`
+              : "Notifications & reminders"
+          }
+          side="bottom"
+        >
+          <span className="relative inline-flex">
+            <IconButton
+              label="Notifications and reminders"
+              size="sm"
+              onClick={() => {
+                if (onOpenNotifications) {
+                  onOpenNotifications();
+                } else {
+                  notify({
+                    title: "Notification center",
+                    description: "No unread local notifications.",
+                    tone: "info",
+                  });
+                }
+              }}
+            >
+              <Bell size={15} />
+            </IconButton>
+            {unreadNotificationCount > 0 && (
+              <span
+                aria-label={`${unreadNotificationCount} unread`}
+                className="pointer-events-none absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-[9px] font-semibold inline-flex items-center justify-center"
+              >
+                {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
+              </span>
+            )}
+          </span>
         </Tooltip>
 
         {/* Theme Switcher */}

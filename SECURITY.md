@@ -75,4 +75,11 @@ The Tauri desktop shell and Java 21 Spring Boot backend communicate exclusively 
 
 ## 6. Vulnerability Disclosure
 
+## Local Reminders & Native Desktop Notifications (Phase 7)
+
+- All Calendar, Reminder, and Notification Center endpoints require the per-launch `X-DayFlow-Token` loopback session header and use parameterized SQLite queries.
+- Native macOS notifications invoke `/usr/bin/osascript` via argument vectors (`on run argv ... -- title body`) with control characters stripped, preventing shell or AppleScript injection.
+- Privacy Mode (`settings.notifications.genericNotificationText = true`) masks sensitive task/commitment titles and notes in OS notification banners and Notification Center previews.
+- Reminder diagnostics (`/api/v1/reminders/diagnostics`) expose only safe operational counters and permission state — never tokens, file paths, or document contents.
+
 Security issues should be reported privately via the repository's Security Advisories workflow rather than public issue trackers. Never commit secrets, personal databases, or real user documents to the repository.

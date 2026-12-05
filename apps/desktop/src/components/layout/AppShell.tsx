@@ -11,6 +11,8 @@ interface AppShellProps {
   onSelectRoute: (id: NavRouteId) => void;
   onOpenSearch: () => void;
   onOpenQuickCapture: () => void;
+  onOpenNotifications?: () => void;
+  unreadNotificationCount?: number;
   children: ReactNode;
 }
 
@@ -19,6 +21,8 @@ export function AppShell({
   onSelectRoute,
   onOpenSearch,
   onOpenQuickCapture,
+  onOpenNotifications,
+  unreadNotificationCount = 0,
   children,
 }: AppShellProps) {
   const { settings, updateCategory } = useSettings();
@@ -88,6 +92,8 @@ export function AppShell({
           activeRoute={activeRoute}
           onOpenSearch={onOpenSearch}
           onOpenQuickCapture={onOpenQuickCapture}
+          onOpenNotifications={onOpenNotifications}
+          unreadNotificationCount={unreadNotificationCount}
           onSelectRoute={onSelectRoute}
         />
         <main className="flex-1 overflow-y-auto overflow-x-hidden">

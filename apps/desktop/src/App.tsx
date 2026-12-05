@@ -12,6 +12,9 @@ import { HomeDashboard } from "@/features/dashboard/HomeDashboard";
 import { InboxView } from "@/features/inbox/InboxView";
 import { TasksView } from "@/features/tasks/TasksView";
 import { CommitmentsView } from "@/features/commitments/CommitmentsView";
+import { CalendarView } from "@/features/calendar/CalendarView";
+import { ReminderProvider, useReminders } from "@/features/reminders/ReminderProvider";
+import { NotificationCenterDrawer } from "@/features/reminders/NotificationCenterDrawer";
 import { SettingsView } from "@/features/settings/SettingsView";
 import { ModulePlaceholderView } from "@/features/navigation/ModulePlaceholderView";
 import { GlobalSearchDialog } from "@/features/search/GlobalSearchDialog";
@@ -26,6 +29,8 @@ function OperationalWorkspace() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [capturePrefill, setCapturePrefill] = useState("");
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const { unreadCount } = useReminders();
 
   const openQuickCapture = (prefill = "") => {
     setCapturePrefill(prefill);
@@ -39,6 +44,8 @@ function OperationalWorkspace() {
         onSelectRoute={setActiveRoute}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenQuickCapture={() => openQuickCapture()}
+        onOpenNotifications={() => setNotificationsOpen(true)}
+        unreadNotificationCount={unreadCount}
       >
         {activeRoute === "home" ? (
           <HomeDashboard onOpenQuickCapture={openQuickCapture} />
@@ -48,6 +55,8 @@ function OperationalWorkspace() {
           <TasksView />
         ) : activeRoute === "commitments" ? (
           <CommitmentsView />
+        ) : activeRoute === "calendar" ? (
+          <CalendarView onNavigateRoute={setActiveRoute} />
         ) : activeRoute === "settings" ? (
           <SettingsView />
         ) : (
@@ -58,6 +67,11 @@ function OperationalWorkspace() {
         )}
       </AppShell>
 
+      <NotificationCenterDrawer
+        open={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+        onNavigateRoute={setActiveRoute}
+      />
       <GlobalSearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
       <QuickCaptureDialog
         open={captureOpen}
@@ -138,7 +152,9 @@ export default function App({ transport, clientFactory }: AppProps = {}) {
       <ToastProvider>
         <BackendProvider transport={transport} clientFactory={clientFactory}>
           <SettingsProvider>
-            <ConnectedApp />
+            <ReminderProvider>
+              <ConnectedApp />
+            </ReminderProvider>
           </SettingsProvider>
         </BackendProvider>
       </ToastProvider>

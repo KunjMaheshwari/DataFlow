@@ -248,6 +248,12 @@ Key secondary indexes defined in `V1__init_schema.sql`:
 
 ---
 
+## 6.5 Calendar & Reminder Engine (`V5__calendar_and_reminders.sql` — Phase 7)
+
+- **`calendar_events`**: Independently managed personal calendar events (`id`, `title`, `description`, `starts_at`, `ends_at`, `all_day`, `timezone`, `location`, `category`, `color`, `created_at`, `updated_at`), with `CHECK(ends_at >= starts_at)` and `idx_calendar_events_range(starts_at, ends_at)`.
+- **`reminders`**: Persistent local reminders (`id`, `title`, `message`, `source_type`, `source_entity_id`, `scheduled_at`, `timezone`, `schedule_kind`, `status`, `delivery_channel`, `repeat_frequency`, `repeat_interval`, `repeat_active`, `attempts`, `max_attempts`, `last_attempt_at`, `last_error`, `delivered_at`, `dismissed_at`, `snoozed_until`, `claimed_at`, `created_at`, `updated_at`), with indexed lookups on `(status, scheduled_at)`, `(status, snoozed_until)`, `(source_type, source_entity_id)`, and `(status, claimed_at)`.
+- **`notifications`**: In-app Notification Center entries (`id`, `reminder_id REFERENCES reminders(id) ON DELETE SET NULL`, `title`, `body`, `source_type`, `source_entity_id`, `status`, `native_delivered`, `delivered_at`, `read_at`, `dismissed_at`, `created_at`).
+
 ## 7. Flyway Migration Rules
 
 1. Migrations live in `apps/backend/src/main/resources/db/migration/` using `V<number>__<snake_case_description>.sql`.

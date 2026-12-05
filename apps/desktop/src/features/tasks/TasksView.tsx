@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Archive,
+  Bell,
   CheckCircle2,
   CheckSquare,
   ChevronDown,
@@ -22,6 +23,8 @@ import { EmptyState, ErrorState, LoadingState, useToast } from "@/components/fee
 import { useBackendRuntime } from "@/features/runtime/BackendProvider";
 import { useSettings } from "@/features/settings/SettingsProvider";
 import { dateInputToUtcIso, formatDateTime } from "@/lib/datetime/format";
+import { ReminderQuickDialog } from "@/features/reminders/ReminderQuickDialog";
+import { useReminders } from "@/features/reminders/ReminderProvider";
 import type {
   RecurrenceFrequency,
   TaskCategory,
@@ -70,6 +73,8 @@ export function TasksView() {
 
   const [selectedDetails, setSelectedDetails] = useState<TaskDetails | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const { refresh: refreshReminders } = useReminders();
   const [confirmAction, setConfirmAction] = useState<"archive" | "delete" | null>(null);
 
   // Create form state (progressive disclosure for advanced fields)
@@ -460,9 +465,19 @@ export function TasksView() {
                       {selectedDetails.task.priority}
                     </Badge>
                   </div>
-                  <IconButton label="Close task details" size="xs" onClick={() => setSelectedDetails(null)}>
-                    <X size={15} />
-                  </IconButton>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      leadingIcon={<Bell size={12} />}
+                      onClick={() => setReminderOpen(true)}
+                    >
+                      Remind
+                    </Button>
+                    <IconButton label="Close task details" size="xs" onClick={() => setSelectedDetails(null)}>
+                      <X size={15} />
+                    </IconButton>
+                  </div>
                 </div>
 
                 <div className="p-4 space-y-4 max-h-[70vh] overflow-y-auto">
@@ -820,6 +835,18 @@ export function TasksView() {
         confirmLabel={confirmAction === "delete" ? "Delete Permanently" : "Archive"}
         danger={confirmAction === "delete"}
       />
+
+      {selectedDetails && reminderOpen && (
+        <ReminderQuickDialog
+          open={true}
+          onClose={() => setReminderOpen(false)}
+          onCreated={() => void refreshReminders()}
+          defaultTitle={selectedDetails.task.title}
+          sourceType={selectedDetails.task.dueAt ? "TASK_DEADLINE" : "TASK"}
+          sourceEntityId={selectedDetails.task.id}
+          anchorIso={selectedDetails.task.dueAt ?? selectedDetails.task.startAt}
+        />
+      )}
     </div>
   );
 }

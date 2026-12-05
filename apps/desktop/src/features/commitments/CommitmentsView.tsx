@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Archive,
+  Bell,
   CalendarClock,
   CheckCircle2,
   Plus,
@@ -18,6 +19,8 @@ import { EmptyState, ErrorState, LoadingState, useToast } from "@/components/fee
 import { useBackendRuntime } from "@/features/runtime/BackendProvider";
 import { useSettings } from "@/features/settings/SettingsProvider";
 import { dateInputToUtcIso, formatDateTime } from "@/lib/datetime/format";
+import { ReminderQuickDialog } from "@/features/reminders/ReminderQuickDialog";
+import { useReminders } from "@/features/reminders/ReminderProvider";
 import type {
   CommitmentItem,
   CommitmentOverview,
@@ -67,6 +70,8 @@ export function CommitmentsView() {
 
   const [selected, setSelected] = useState<CommitmentItem | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const { refresh: refreshReminders } = useReminders();
   const [confirmAction, setConfirmAction] = useState<"archive" | "delete" | null>(null);
 
   // Create form state
@@ -290,9 +295,19 @@ export function CommitmentsView() {
                       {selected.effectiveStatus}
                     </Badge>
                   </div>
-                  <IconButton label="Close commitment details" size="xs" onClick={() => setSelected(null)}>
-                    <X size={15} />
-                  </IconButton>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      leadingIcon={<Bell size={12} />}
+                      onClick={() => setReminderOpen(true)}
+                    >
+                      Remind
+                    </Button>
+                    <IconButton label="Close commitment details" size="xs" onClick={() => setSelected(null)}>
+                      <X size={15} />
+                    </IconButton>
+                  </div>
                 </div>
 
                 <div className="p-4 space-y-4">
@@ -513,6 +528,18 @@ export function CommitmentsView() {
         confirmLabel={confirmAction === "delete" ? "Delete Permanently" : "Archive"}
         danger={confirmAction === "delete"}
       />
+
+      {selected && reminderOpen && (
+        <ReminderQuickDialog
+          open={true}
+          onClose={() => setReminderOpen(false)}
+          onCreated={() => void refreshReminders()}
+          defaultTitle={selected.title}
+          sourceType="COMMITMENT"
+          sourceEntityId={selected.id}
+          anchorIso={selected.dueAt ?? selected.startsAt}
+        />
+      )}
     </div>
   );
 }

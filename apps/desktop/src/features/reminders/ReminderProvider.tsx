@@ -45,7 +45,7 @@ const DEFAULT_NATIVE_STATUS: NativeNotificationStatus = {
 const ReminderContext = createContext<ReminderContextValue | null>(null);
 
 export function ReminderProvider({ children }: { children: ReactNode }) {
-  const { client, phase } = useBackendRuntime();
+  const { apiClient: client, phase } = useBackendRuntime();
   const { settings } = useSettings();
   const { notify } = useToast();
 

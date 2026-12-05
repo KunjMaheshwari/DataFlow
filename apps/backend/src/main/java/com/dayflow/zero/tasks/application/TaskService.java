@@ -159,6 +159,26 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
+    public List<Task> listFocusTasks(Instant endOfToday, int limit) {
+        return repository.findFocusTasks(endOfToday, limit);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Instant> listCompletedInstantsInRange(Instant from, Instant to) {
+        return repository.findCompletedInstantsInRange(from, to);
+    }
+
+    @Transactional(readOnly = true)
+    public long countActivePendingTasks() {
+        return repository.countActivePending();
+    }
+
+    @Transactional(readOnly = true)
+    public long countOverdueActiveTasks() {
+        return repository.countOverdueActive(clock.instant());
+    }
+
+    @Transactional(readOnly = true)
     public TaskDetails getTaskDetails(String id) {
         Task task = requireTask(id);
         return new TaskDetails(

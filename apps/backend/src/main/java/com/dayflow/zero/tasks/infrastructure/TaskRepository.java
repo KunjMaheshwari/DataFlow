@@ -500,6 +500,69 @@ public class TaskRepository {
                 .list();
     }
 
+    public List<Instant> findCompletedInstantsInRange(Instant from, Instant to) {
+        return jdbcClient.sql("""
+                SELECT completed_at FROM tasks
+                WHERE archived_at IS NULL
+                  AND status = 'COMPLETED'
+                  AND completed_at IS NOT NULL
+                  AND completed_at >= :from
+                  AND completed_at <= :to
+                """)
+                .param("from", from.toString())
+                .param("to", to.toString())
+                .query((rs, rowNum) -> Instant.parse(rs.getString("completed_at")))
+                .list();
+    }
+
+    public long countActivePending() {
+        Long c = jdbcClient.sql("""
+                SELECT COUNT(*) FROM tasks
+                WHERE archived_at IS NULL
+                  AND status IN ('TODO', 'IN_PROGRESS', 'BLOCKED')
+                """)
+                .query(Long.class)
+                .single();
+        return c != null ? c : 0L;
+    }
+
+    public long countOverdueActive(Instant now) {
+        Long c = jdbcClient.sql("""
+                SELECT COUNT(*) FROM tasks
+                WHERE archived_at IS NULL
+                  AND status IN ('TODO', 'IN_PROGRESS', 'BLOCKED')
+                  AND due_at IS NOT NULL
+                  AND due_at < :now
+                """)
+                .param("now", now.toString())
+                .query(Long.class)
+                .single();
+        return c != null ? c : 0L;
+    }
+
+    public List<Task> findFocusTasks(Instant endOfToday, int limit) {
+        int bounded = Math.min(Math.max(limit, 1), 50);
+        return jdbcClient.sql("""
+                SELECT * FROM tasks
+                WHERE archived_at IS NULL
+                  AND status IN ('TODO', 'IN_PROGRESS', 'BLOCKED')
+                  AND (
+                        (due_at IS NOT NULL AND due_at <= :endOfToday)
+                     OR (start_at IS NOT NULL AND start_at <= :endOfToday)
+                     OR priority IN ('URGENT', 'HIGH')
+                  )
+                ORDER BY
+                    CASE WHEN due_at IS NOT NULL AND due_at <= :endOfToday THEN 0 ELSE 1 END ASC,
+                    CASE priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END ASC,
+                    COALESCE(due_at, start_at, created_at) ASC
+                LIMIT :limit
+                """)
+                .param("endOfToday", endOfToday.toString())
+                .param("limit", bounded)
+                .query(this::mapTask)
+                .list();
+    }
+
     public void deleteRecurrence(String taskId) {
         jdbcClient.sql("DELETE FROM recurring_task_rules WHERE task_id = :taskId")
                 .param("taskId", taskId)

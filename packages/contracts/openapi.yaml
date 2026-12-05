@@ -876,6 +876,227 @@ paths:
         "200":
           description: Archived commitment
 
+  /api/v1/calendar:
+    get:
+      operationId: getUnifiedCalendar
+      tags: [calendar]
+      summary: Query unified local calendar read model across tasks, deadlines, commitments, and personal events
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: timezone
+          in: query
+          schema:
+            type: string
+            default: UTC
+      responses:
+        "200":
+          description: Unified calendar entries
+
+  /api/v1/calendar/events:
+    get:
+      operationId: listCalendarEvents
+      tags: [calendar]
+      summary: List independent personal calendar events
+      responses:
+        "200":
+          description: Personal calendar events
+    post:
+      operationId: createCalendarEvent
+      tags: [calendar]
+      summary: Create an independent personal calendar event
+      responses:
+        "201":
+          description: Created personal calendar event
+
+  /api/v1/calendar/events/{id}:
+    get:
+      operationId: getCalendarEvent
+      tags: [calendar]
+      summary: Get an independent personal calendar event
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Personal calendar event
+    patch:
+      operationId: updateCalendarEvent
+      tags: [calendar]
+      summary: Update an independent personal calendar event
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated personal calendar event
+    delete:
+      operationId: deleteCalendarEvent
+      tags: [calendar]
+      summary: Delete an independent personal calendar event and cancel its pending reminders
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /api/v1/reminders:
+    get:
+      operationId: listReminders
+      tags: [reminders]
+      summary: List local scheduled, snoozed, delivered, or failed reminders
+      responses:
+        "200":
+          description: Reminders
+    post:
+      operationId: createReminder
+      tags: [reminders]
+      summary: Schedule a persistent local reminder
+      responses:
+        "201":
+          description: Created reminder
+
+  /api/v1/reminders/{id}:
+    get:
+      operationId: getReminder
+      tags: [reminders]
+      summary: Get a reminder by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Reminder
+    patch:
+      operationId: updateReminder
+      tags: [reminders]
+      summary: Update a reminder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated reminder
+
+  /api/v1/reminders/{id}/snooze:
+    post:
+      operationId: snoozeReminder
+      tags: [reminders]
+      summary: Snooze a reminder to a future time
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Snoozed reminder
+
+  /api/v1/reminders/{id}/dismiss:
+    post:
+      operationId: dismissReminder
+      tags: [reminders]
+      summary: Dismiss a reminder without modifying its source entity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dismissed reminder
+
+  /api/v1/reminders/{id}/cancel:
+    post:
+      operationId: cancelReminder
+      tags: [reminders]
+      summary: Cancel a reminder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cancelled reminder
+
+  /api/v1/reminders/diagnostics:
+    get:
+      operationId: getReminderDiagnostics
+      tags: [reminders]
+      summary: Safe local reminder scheduler and native notification diagnostics
+      responses:
+        "200":
+          description: Reminder diagnostics
+
+  /api/v1/notifications:
+    get:
+      operationId: listNotifications
+      tags: [reminders]
+      summary: List in-app Notification Center items
+      responses:
+        "200":
+          description: Notifications
+
+  /api/v1/notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [reminders]
+      summary: Mark a notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Read notification
+
+  /api/v1/notifications/{id}/dismiss:
+    post:
+      operationId: dismissNotification
+      tags: [reminders]
+      summary: Dismiss a notification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dismissed notification
+
 components:
   securitySchemes:
     SessionTokenAuth:

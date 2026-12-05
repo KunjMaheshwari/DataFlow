@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Overlay";
 import { Button } from "@/components/ui/Button";
-import { Input, Select, Textarea } from "@/components/ui/Input";
+import { Input, Textarea } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Controls";
 import { useBackendRuntime } from "@/features/runtime/BackendProvider";
 import { useSettings } from "@/features/settings/SettingsProvider";
 import { useToast } from "@/components/feedback/Feedback";
@@ -44,7 +45,7 @@ export function ReminderQuickDialog({
   sourceEntityId = null,
   anchorIso = null,
 }: ReminderQuickDialogProps) {
-  const { client } = useBackendRuntime();
+  const { apiClient: client } = useBackendRuntime();
   const { settings } = useSettings();
   const { notify } = useToast();
 
@@ -122,7 +123,7 @@ export function ReminderQuickDialog({
           <Button variant="ghost" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" size="sm" loading={submitting} onClick={() => void handleSubmit()}>
+          <Button variant="primary" size="sm" disabled={submitting} onClick={() => void handleSubmit()}>
             Save Reminder
           </Button>
         </>
@@ -134,19 +135,29 @@ export function ReminderQuickDialog({
             {error}
           </p>
         )}
-        <Input
-          label="Title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="e.g., Interview tomorrow at 10 AM"
-        />
-        <Textarea
-          label="Message (Optional)"
-          rows={2}
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          placeholder="Additional context for the reminder..."
-        />
+        <div className="space-y-1">
+          <label htmlFor="rem-title" className="block text-xs font-medium text-[var(--text-secondary)]">
+            Title
+          </label>
+          <Input
+            id="rem-title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g., Interview tomorrow at 10 AM"
+          />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="rem-msg" className="block text-xs font-medium text-[var(--text-secondary)]">
+            Message (Optional)
+          </label>
+          <Textarea
+            id="rem-msg"
+            rows={2}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Additional context for the reminder..."
+          />
+        </div>
 
         {anchorIso && (
           <div className="flex items-center gap-2">
@@ -168,47 +179,63 @@ export function ReminderQuickDialog({
         )}
 
         {presetMode === "preset" && anchorIso ? (
-          <Select
-            label="Remind me"
-            value={String(leadMinutes)}
-            onChange={(e) => setLeadMinutes(Number(e.target.value))}
-          >
-            {LEAD_PRESETS.map((p) => (
-              <option key={p.minutes} value={p.minutes}>
-                {p.label}
-              </option>
-            ))}
-          </Select>
+          <div className="space-y-1">
+            <label htmlFor="rem-lead" className="block text-xs font-medium text-[var(--text-secondary)]">
+              Remind me
+            </label>
+            <Select
+              id="rem-lead"
+              value={String(leadMinutes)}
+              onChange={(e) => setLeadMinutes(Number(e.target.value))}
+              options={LEAD_PRESETS.map((p) => ({ value: String(p.minutes), label: p.label }))}
+            />
+          </div>
         ) : (
-          <Input
-            label="Date & Time"
-            type="datetime-local"
-            value={customDateTime}
-            onChange={(e) => setCustomDateTime(e.target.value)}
-          />
+          <div className="space-y-1">
+            <label htmlFor="rem-dt" className="block text-xs font-medium text-[var(--text-secondary)]">
+              Date & Time
+            </label>
+            <Input
+              id="rem-dt"
+              type="datetime-local"
+              value={customDateTime}
+              onChange={(e) => setCustomDateTime(e.target.value)}
+            />
+          </div>
         )}
 
         <div className="grid grid-cols-2 gap-3 pt-1">
-          <Select
-            label="Repeat (Optional)"
-            value={repeatFrequency}
-            onChange={(e) => setRepeatFrequency(e.target.value as "" | RecurrenceFrequency)}
-          >
-            <option value="">Does not repeat</option>
-            <option value="DAILY">Daily</option>
-            <option value="WEEKLY">Weekly</option>
-            <option value="MONTHLY">Monthly</option>
-            <option value="YEARLY">Yearly</option>
-          </Select>
-          {repeatFrequency && (
-            <Input
-              label="Every N intervals"
-              type="number"
-              min={1}
-              max={365}
-              value={String(repeatInterval)}
-              onChange={(e) => setRepeatInterval(Math.max(1, Number(e.target.value) || 1))}
+          <div className="space-y-1">
+            <label htmlFor="rem-freq" className="block text-xs font-medium text-[var(--text-secondary)]">
+              Repeat (Optional)
+            </label>
+            <Select
+              id="rem-freq"
+              value={repeatFrequency}
+              onChange={(e) => setRepeatFrequency(e.target.value as "" | RecurrenceFrequency)}
+              options={[
+                { value: "", label: "Does not repeat" },
+                { value: "DAILY", label: "Daily" },
+                { value: "WEEKLY", label: "Weekly" },
+                { value: "MONTHLY", label: "Monthly" },
+                { value: "YEARLY", label: "Yearly" },
+              ]}
             />
+          </div>
+          {repeatFrequency && (
+            <div className="space-y-1">
+              <label htmlFor="rem-interval" className="block text-xs font-medium text-[var(--text-secondary)]">
+                Every N intervals
+              </label>
+              <Input
+                id="rem-interval"
+                type="number"
+                min={1}
+                max={365}
+                value={String(repeatInterval)}
+                onChange={(e) => setRepeatInterval(Math.max(1, Number(e.target.value) || 1))}
+              />
+            </div>
           )}
         </div>
       </div>
