@@ -1097,6 +1097,83 @@ paths:
         "200":
           description: Dismissed notification
 
+  /api/v1/dashboard/overview:
+    get:
+      operationId: getDashboardOverview
+      tags: [dashboard]
+      summary: Unified daily command center overview aggregating live persisted data
+      parameters:
+        - name: timezone
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dashboard overview
+
+  /api/v1/dashboard/productivity:
+    get:
+      operationId: getDashboardProductivity
+      tags: [dashboard]
+      summary: Productivity statistics and daily completion trend for a reporting period
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [7d, 14d, 30d]
+            default: 7d
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: timezone
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Productivity metrics
+
+  /api/v1/dashboard/today:
+    get:
+      operationId: getDashboardToday
+      tags: [dashboard]
+      summary: Focused view of today's summary, focus items, and schedule
+      parameters:
+        - name: timezone
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Today's dashboard view
+
+  /api/v1/dashboard/upcoming:
+    get:
+      operationId: getDashboardUpcoming
+      tags: [dashboard]
+      summary: Upcoming calendar schedule and commitments
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 7
+        - name: timezone
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Upcoming dashboard view
+
 components:
   securitySchemes:
     SessionTokenAuth:

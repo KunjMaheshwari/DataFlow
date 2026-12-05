@@ -454,6 +454,149 @@ export interface SystemApiClient {
   markNotificationRead?(id: string): Promise<AppNotificationItem>;
   dismissNotification?(id: string): Promise<AppNotificationItem>;
   markNotificationNativeDelivered?(id: string): Promise<void>;
+  /* Dashboard */
+  getDashboardOverview?(timezone?: string): Promise<DashboardOverview>;
+  getDashboardProductivity?(params?: {
+    from?: string;
+    to?: string;
+    period?: "7d" | "14d" | "30d";
+    timezone?: string;
+  }): Promise<DashboardProductivityMetrics>;
+  getDashboardToday?(timezone?: string): Promise<TodayDashboardView>;
+  getDashboardUpcoming?(days?: number, timezone?: string): Promise<UpcomingDashboardView>;
+}
+
+export interface DashboardDailySummary {
+  tasksDueToday: number;
+  tasksCompletedToday: number;
+  activePendingTasks: number;
+  overdueTasks: number;
+  upcomingCommitmentsCount: number;
+  overdueCommitmentsCount: number;
+  dueRemindersCount: number;
+}
+
+export interface DashboardFocusItem {
+  id: string;
+  sourceType: "TASK" | "COMMITMENT";
+  title: string;
+  priority: string;
+  status: string;
+  dueAt: string | null;
+  overdue: boolean;
+  categoryLabel: string;
+  completed: boolean;
+}
+
+export interface DashboardScheduleItem {
+  id: string;
+  sourceType: string;
+  sourceEntityId: string;
+  category: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  dateOnly: boolean;
+  completed: boolean;
+  priority: string | null;
+  location: string;
+}
+
+export interface DashboardInboxSnapshot {
+  awaitingReviewCount: number;
+  processingCount: number;
+  needsOcrCount: number;
+  failedCount: number;
+  recentItems: Array<{
+    id: string;
+    title: string;
+    captureType: string;
+    processingStatus: string;
+    capturedAt: string;
+  }>;
+}
+
+export interface DashboardUpcomingCommitment {
+  id: string;
+  title: string;
+  commitmentType: string;
+  status: string;
+  effectiveStatus: string;
+  priority: string;
+  dueAt: string | null;
+  daysRemaining: number | null;
+  amount: number | null;
+  currency: string | null;
+}
+
+export interface DashboardReminderSnapshot {
+  upcomingCount: number;
+  dueCount: number;
+  failedCount: number;
+  unreadNotificationCount: number;
+  items: Array<{
+    id: string;
+    title: string;
+    sourceType: string;
+    sourceEntityId: string | null;
+    status: string;
+    effectiveStatus: string;
+    scheduledAt: string;
+    snoozedUntil: string | null;
+  }>;
+}
+
+export interface DashboardDailyCompletionPoint {
+  date: string;
+  dayLabel: string;
+  completedCount: number;
+}
+
+export interface DashboardProductivityMetrics {
+  period: string;
+  fromDate: string;
+  toDate: string;
+  timezone: string;
+  completedToday: number;
+  completedInPeriod: number;
+  pendingTasks: number;
+  overdueTasks: number;
+  commitmentsDueSoon: number;
+  completionRatePercent: number;
+  dailyTrend: DashboardDailyCompletionPoint[];
+}
+
+export interface DashboardOverview {
+  greeting: string;
+  profileDisplayName: string;
+  timezone: string;
+  currentDate: string;
+  weekday: string;
+  dailySummary: DashboardDailySummary;
+  focusItems: DashboardFocusItem[];
+  upcomingSchedule: DashboardScheduleItem[];
+  inboxSnapshot: DashboardInboxSnapshot;
+  upcomingCommitments: DashboardUpcomingCommitment[];
+  reminderSnapshot: DashboardReminderSnapshot;
+  productivity: DashboardProductivityMetrics;
+  degradedSections: string[];
+}
+
+export interface TodayDashboardView {
+  currentDate: string;
+  timezone: string;
+  dailySummary: DashboardDailySummary;
+  focusItems: DashboardFocusItem[];
+  todaySchedule: DashboardScheduleItem[];
+}
+
+export interface UpcomingDashboardView {
+  from: string;
+  to: string;
+  timezone: string;
+  scheduleEntries: DashboardScheduleItem[];
+  upcomingCommitments: DashboardUpcomingCommitment[];
 }
 
 export type CalendarEventCategory =
@@ -1006,6 +1149,29 @@ export function createSystemApiClient(baseUrl: string, token: string): SystemApi
         { method: "POST", headers: { "X-DayFlow-Token": token }, credentials: "omit" }
       );
       if (!resp.ok) throw await parseError(resp);
+    },
+    /* Dashboard */
+    getDashboardOverview: (timezone) => {
+      const qs = timezone ? `?timezone=${encodeURIComponent(timezone)}` : "";
+      return requestJson<DashboardOverview>(`/api/v1/dashboard/overview${qs}`);
+    },
+    getDashboardProductivity: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.from) qs.set("from", params.from);
+      if (params.to) qs.set("to", params.to);
+      if (params.period) qs.set("period", params.period);
+      if (params.timezone) qs.set("timezone", params.timezone);
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<DashboardProductivityMetrics>(`/api/v1/dashboard/productivity${s}`);
+    },
+    getDashboardToday: (timezone) => {
+      const qs = timezone ? `?timezone=${encodeURIComponent(timezone)}` : "";
+      return requestJson<TodayDashboardView>(`/api/v1/dashboard/today${qs}`);
+    },
+    getDashboardUpcoming: (days = 7, timezone) => {
+      const qs = new URLSearchParams({ days: String(days) });
+      if (timezone) qs.set("timezone", timezone);
+      return requestJson<UpcomingDashboardView>(`/api/v1/dashboard/upcoming?${qs.toString()}`);
     },
   };
 }

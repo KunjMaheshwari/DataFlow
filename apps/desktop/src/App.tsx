@@ -48,7 +48,11 @@ function OperationalWorkspace() {
         unreadNotificationCount={unreadCount}
       >
         {activeRoute === "home" ? (
-          <HomeDashboard onOpenQuickCapture={openQuickCapture} />
+          <HomeDashboard
+            onOpenQuickCapture={openQuickCapture}
+            onNavigateRoute={setActiveRoute}
+            onOpenNotifications={() => setNotificationsOpen(true)}
+          />
         ) : activeRoute === "inbox" ? (
           <InboxView onOpenQuickCapture={() => openQuickCapture()} />
         ) : activeRoute === "tasks" ? (
