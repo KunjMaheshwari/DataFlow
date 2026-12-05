@@ -30,13 +30,13 @@ The Tauri desktop shell and Java 21 Spring Boot backend communicate exclusively 
 
 ### 2.2 Per-Launch Cryptographic Session Token
 - On every app launch, the Tauri Rust host generates a fresh **256-bit CSPRNG token** (64 lowercase hex characters).
-- **Secret Delivery:** The token is delivered to the Java child process via **stdin** (or private process environment variable on platforms where stdin handshake is wrapped) — **NEVER** as a command-line argument (which is world-readable via `ps aux` / `/proc/<pid>/cmdline`).
+- **Secret Delivery:** In production, the token is delivered to the Java child process via **stdin handshake** (never CLI arguments, which are world-readable via `ps aux` / `/proc/<pid>/cmdline`, and avoiding environment variables in production since same-user process inspection can read them). `DAYFLOW_SESSION_TOKEN` environment variable is used only in local `dev` profile.
 - **Validation:** Spring Boot's `LocalSecurityFilter` validates `X-DayFlow-Token` using **constant-time comparison** (`MessageDigest.isEqual`) on every request to `/api/v1/**`.
 - **No Query-String Tokens:** Tokens are never placed in URL query parameters (prevents leakage into logs or referrer headers). For SSE (`/api/v1/events/stream`), the frontend uses a `fetch`-based streaming reader that sends `X-DayFlow-Token` in the HTTP header.
 
 ### 2.3 Anti-DNS-Rebinding & CORS Lockdown
 - **Host Header Validation:** Every incoming HTTP request MUST have a `Host` header matching `127.0.0.1:<bound-port>`. Any other `Host` header (e.g., `evil.com:<port>`) is rejected with `403 Forbidden`.
-- **Origin Header Validation:** Only Tauri WebView origins (`tauri://localhost`, `https://tauri.localhost`, and `http://localhost:5173` strictly in `dev` profile) are permitted by CORS. Requests with unknown `Origin` headers are rejected with `403 Forbidden`.
+- **Origin Header Validation:** Only Tauri WebView origins (`tauri://localhost`, `https://tauri.localhost`, and `http://127.0.0.1:5173` / `http://localhost:5173` strictly in `dev` profile) are permitted by CORS. Requests with unknown `Origin` headers are rejected with `403 Forbidden`.
 - **No Cookies:** The backend sets no cookies, eliminating ambient-credential CSRF.
 
 ---

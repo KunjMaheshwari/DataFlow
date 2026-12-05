@@ -83,7 +83,7 @@ Direct cross-module repository/table writes are **forbidden** and will be enforc
 | :--- | :--- | :--- | :--- |
 | `common` | *(none)* | ULID/UUIDv7 IDs, `Clock`, `ApiError`, pagination, JSON/time utilities | None (shared kernel) |
 | `security` | *(none)* | Loopback enforcement, per-launch session token validation, CORS lockdown | `common` |
-| `system` | `app_settings`, `schema_metadata` | Health/readiness endpoint, graceful shutdown endpoint, app settings, environment diagnostics (Tesseract/Ollama detection) | `common` |
+| `system` | `app_settings`, `flyway_schema_history` *(read-only, Flyway-managed)* | Health/readiness endpoint, graceful shutdown endpoint, app settings, environment diagnostics (Tesseract/Ollama detection) | `common` |
 | `capture` | `inbox_items` | Quick capture intake, inbox triage, conversion to tasks/notes | `common`, `commitments` (API), `knowledge` (API) |
 | `commitments` | `projects`, `tasks`, `task_checklist_items`, `reminders`, `recurrence_rules` | Tasks, projects, subtasks, RRULE expansion, reminder scheduling & notification event emission | `common`, `knowledge` (tag API) |
 | `knowledge` | `notes`, `tags`, `entity_tags`, `search_index` (FTS5) | Markdown notes, tagging across entities, unified FTS5 search query & indexing listener | `common` |

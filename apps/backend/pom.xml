@@ -58,14 +58,10 @@
             <version>${sqlite-jdbc.version}</version>
         </dependency>
 
-        <!-- Flyway Community Edition + SQLite Module (Apache-2.0) -->
+        <!-- Flyway Community Edition (Apache-2.0; SQLite support is built into flyway-core 10.x) -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-database-sqlite</artifactId>
         </dependency>
 
         <!-- Apache PDFBox 3.x (Apache-2.0; never add jai-imageio-jpeg2000) -->

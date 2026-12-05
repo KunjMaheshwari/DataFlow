@@ -9,7 +9,7 @@ DayFlow Zero must store all structured user data locally with zero external data
 ## Decision
 1. Use **SQLite 3** (`org.xerial:sqlite-jdbc`) in **WAL mode** with `PRAGMA synchronous = FULL`, `PRAGMA foreign_keys = ON`, and `PRAGMA busy_timeout = 5000`.
 2. Use **Spring JDBC** (`JdbcClient` / `NamedParameterJdbcTemplate`) instead of Hibernate/JPA.
-3. Use **Flyway Community Edition** (`flyway-core` + `flyway-database-sqlite`, Apache-2.0) for deterministic versioned schema migrations.
+3. Use **Flyway Community Edition** (`org.flywaydb:flyway-core`, Apache-2.0 — includes built-in SQLite support in 10.x) for deterministic versioned schema migrations.
 4. Use **SQLite FTS5** for unified local full-text search across tasks, notes, tags, and extracted document text.
 5. Configure HikariCP with `maximum-pool-size = 1` for serialized write safety, eliminating `SQLITE_BUSY` contention.
 

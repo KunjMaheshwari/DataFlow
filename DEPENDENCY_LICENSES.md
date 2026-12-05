@@ -32,7 +32,7 @@
 | **Spring JDBC** (`spring-boot-starter-jdbc`) | SQLite data access (`JdbcClient`) | Apache-2.0 | Yes | Avoids Hibernate/JPA overhead |
 | **HikariCP** | JDBC connection pooling | Apache-2.0 | Yes | Default in Spring Boot |
 | **SQLite JDBC** (`org.xerial:sqlite-jdbc`) | Embedded SQLite 3 driver + native libs | Apache-2.0 (SQLite core is Public Domain) | Yes | Bundles cross-platform native SQLite |
-| **Flyway Core & SQLite Module** (`flyway-core`, `flyway-database-sqlite`) | Schema migrations | Apache-2.0 (Community Edition) | Yes | **Avoid Flyway Teams/Enterprise features** |
+| **Flyway Core** (`org.flywaydb:flyway-core`) | Schema migrations (SQLite built into `flyway-core` 10.x) | Apache-2.0 (Community Edition) | Yes | **Avoid Flyway Teams/Enterprise features** |
 | **Apache PDFBox 3.x** | PDF text & metadata extraction | Apache-2.0 | Yes | **Do NOT add `jai-imageio-jpeg2000`** |
 | **Jackson** | JSON serialization | Apache-2.0 | Yes | Included in Spring Boot Web |
 | **SLF4J + Logback** | Structured local logging | MIT (SLF4J) / EPL-1.0 or LGPL-2.1 (Logback) | Yes | Logback dual-licensed EPL-1.0 / LGPL-2.1 (compatible as unmodified dependency) |
@@ -52,7 +52,7 @@
 | # | Concern | Severity | Decision / Mitigation |
 | :--- | :--- | :--- | :--- |
 | **L-01** | **Oracle JDK License (NFTC)** — Oracle's commercial JDK distribution is *not* an OSI-approved open-source license and restricts redistribution. | **High** | Standardize strictly on **Eclipse Temurin 21 LTS** (GPLv2 + Classpath Exception) for CI builds and `jlink` desktop bundles. |
-| **L-02** | **Flyway 10+/11+ Modularity & Teams License** — SQLite support was moved out of `flyway-core` into `flyway-database-sqlite`. Flyway Teams/Enterprise artifacts carry proprietary licenses. | **Medium** | Explicitly depend only on Apache-2.0 `org.flywaydb:flyway-core` and `org.flywaydb:flyway-database-sqlite`. Never use Teams-only features (e.g., `U` undo migrations). |
+| **L-02** | **Flyway Community vs. Teams/Enterprise License** — Flyway Community Edition (`flyway-core`, which includes SQLite support in 10.x) is Apache-2.0, while Flyway Teams/Enterprise artifacts carry proprietary licenses. | **Medium** | Explicitly depend only on Apache-2.0 `org.flywaydb:flyway-core`. Never use Teams-only features (e.g., `U` undo migrations). Note: `flyway-database-sqlite` does not exist as a separate Maven Central artifact in Flyway 10.x. |
 | **L-03** | **PDFBox JPEG2000 Plugin (`jai-imageio-jpeg2000`)** — Carries a non-OSI Sun Research / BSD-variant license incompatible with strict FOSS distributions. | **Medium** | **Prohibited.** Use core Apache PDFBox 3.x (Apache-2.0) and optionally Apache-2.0 `pdfbox-jbig2` or BSD-3-Clause `TwelveMonkeys` if extended image decoding is needed. |
 | **L-04** | **LLM Model Weights Licensing (Ollama)** — While Ollama itself is MIT, popular model weights (e.g., Llama Community License, Gemma Terms) have non-OSI usage terms. | **Medium** | DayFlow Zero **never bundles or redistributes** model weights. Users install Ollama and pull models of their own choosing (we recommend Apache-2.0 models like Qwen/Mistral in docs). |
 | **L-05** | **Logback Dual License (EPL-1.0 / LGPL-2.1)** — Weak copyleft if modified. | **Low** | Consumed strictly as an unmodified Maven dependency; preserve license notices in `THIRD_PARTY_LICENSES` during Phase 5 packaging. |
