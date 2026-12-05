@@ -9,6 +9,7 @@ import { SettingsProvider } from "@/features/settings/SettingsProvider";
 import { ToastProvider, ErrorState, LoadingState } from "@/components/feedback/Feedback";
 import { AppShell } from "@/components/layout/AppShell";
 import { HomeDashboard } from "@/features/dashboard/HomeDashboard";
+import { InboxView } from "@/features/inbox/InboxView";
 import { SettingsView } from "@/features/settings/SettingsView";
 import { ModulePlaceholderView } from "@/features/navigation/ModulePlaceholderView";
 import { GlobalSearchDialog } from "@/features/search/GlobalSearchDialog";
@@ -39,6 +40,8 @@ function OperationalWorkspace() {
       >
         {activeRoute === "home" ? (
           <HomeDashboard onOpenQuickCapture={openQuickCapture} />
+        ) : activeRoute === "inbox" ? (
+          <InboxView onOpenQuickCapture={() => openQuickCapture()} />
         ) : activeRoute === "settings" ? (
           <SettingsView />
         ) : (

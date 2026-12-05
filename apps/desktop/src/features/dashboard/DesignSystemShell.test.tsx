@@ -72,7 +72,7 @@ describe("Phase 2 Design System & Desktop Application UI", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: /^Inbox/i }));
-    expect(screen.getByText(/Inbox module is planned for Phase 3/i)).toBeTruthy();
+    expect(screen.getByText("Smart Inbox")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /^Documents/i }));
     expect(screen.getByText(/Documents module is planned for Phase 9–10/i)).toBeTruthy();
@@ -165,6 +165,6 @@ describe("Phase 2 Design System & Desktop Application UI", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
-    expect(screen.getByText(/Captured \(task preview\)/i)).toBeTruthy();
+    expect(screen.getByText(/Captured to Smart Inbox/i)).toBeTruthy();
   });
 });

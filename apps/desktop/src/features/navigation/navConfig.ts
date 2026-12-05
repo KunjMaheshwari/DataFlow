@@ -52,8 +52,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
     groupLabel: "Workspace",
     icon: Inbox,
     description: "Capture thoughts, links, and files offline, then triage them into action.",
-    roadmapPhase: "Phase 3",
-    badge: "3",
+    roadmapPhase: "Phase 5",
   },
   {
     id: "tasks",

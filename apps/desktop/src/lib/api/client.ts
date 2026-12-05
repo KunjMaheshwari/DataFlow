@@ -105,6 +105,92 @@ export interface ResetSettingsResponse {
   settings: ApplicationSettings;
 }
 
+export type CaptureType = "TEXT" | "PDF" | "PNG" | "JPEG";
+export type ProcessingStatus =
+  | "RECEIVED"
+  | "QUEUED"
+  | "PROCESSING"
+  | "READY_FOR_REVIEW"
+  | "NEEDS_OCR"
+  | "FAILED"
+  | "ARCHIVED";
+
+export interface InboxItem {
+  id: string;
+  title: string;
+  captureType: CaptureType;
+  originalFilename: string | null;
+  mimeType: string;
+  fileSizeBytes: number;
+  sha256Checksum: string | null;
+  processingStatus: ProcessingStatus;
+  extractedText: string;
+  extractedTextLength: number;
+  pageCount: number | null;
+  extractionMethod: "DIRECT_TEXT" | "PDFBOX_TEXT" | "TESSERACT_OCR" | "NONE" | null;
+  extractionErrorCode: string | null;
+  extractionErrorMessage: string | null;
+  capturedAt: string;
+  processingStartedAt: string | null;
+  processingCompletedAt: string | null;
+  reviewedAt: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InboxOverview {
+  total: number;
+  awaitingReview: number;
+  processing: number;
+  processed: number;
+  needsOcr: number;
+  failed: number;
+  archived: number;
+}
+
+export interface InboxDiagnostics {
+  ocrEnabled: boolean;
+  ocrAvailable: boolean;
+  ocrVersion: string | null;
+  ocrLanguage: string;
+  installedOcrLanguages: string[];
+  maxUploadBytes: number;
+  maxPdfPages: number;
+  maxTextLength: number;
+  supportedCaptureTypes: string[];
+}
+
+export interface PageMetadata {
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
+}
+
+export interface InboxPageResponse {
+  items: InboxItem[];
+  page: PageMetadata;
+}
+
+export interface FileCaptureResponse {
+  duplicate: boolean;
+  item: InboxItem;
+}
+
+export interface InboxListParams {
+  status?: ProcessingStatus;
+  captureType?: CaptureType;
+  q?: string;
+  includeArchived?: boolean;
+  page?: number;
+  size?: number;
+  sortBy?: "capturedAt" | "title" | "fileSizeBytes";
+  direction?: "asc" | "desc";
+}
+
 export interface ApiErrorPayload {
   code: string;
   title: string;
@@ -143,6 +229,18 @@ export interface SystemApiClient {
     patch: Partial<SettingsCategoryMap[K]>
   ): Promise<SettingsCategoryMap[K]>;
   resetSettings?(category?: SettingsCategory): Promise<ResetSettingsResponse>;
+  captureText?(payload: { title?: string; content: string }): Promise<InboxItem>;
+  captureFile?(file: File): Promise<FileCaptureResponse>;
+  listInbox?(params?: InboxListParams): Promise<InboxPageResponse>;
+  getInboxOverview?(): Promise<InboxOverview>;
+  getInboxDiagnostics?(): Promise<InboxDiagnostics>;
+  getInboxItem?(id: string): Promise<InboxItem>;
+  fetchInboxContentBlobUrl?(id: string): Promise<string>;
+  updateInboxItem?(id: string, patch: { title?: string; extractedText?: string }): Promise<InboxItem>;
+  retryInboxItem?(id: string): Promise<InboxItem>;
+  reviewInboxItem?(id: string): Promise<InboxItem>;
+  archiveInboxItem?(id: string): Promise<InboxItem>;
+  deleteInboxItem?(id: string): Promise<void>;
 }
 
 export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
@@ -264,5 +362,74 @@ export function createSystemApiClient(baseUrl: string, token: string): SystemApi
         method: "POST",
         body: JSON.stringify(category ? { category } : {}),
       }),
+    captureText: (payload) =>
+      requestJson<InboxItem>("/api/v1/inbox/text", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    captureFile: (file) => {
+      const form = new FormData();
+      form.append("file", file);
+      return requestJson<FileCaptureResponse>("/api/v1/inbox/files", {
+        method: "POST",
+        body: form,
+      });
+    },
+    listInbox: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.status) qs.set("status", params.status);
+      if (params.captureType) qs.set("captureType", params.captureType);
+      if (params.q) qs.set("q", params.q);
+      if (params.includeArchived) qs.set("includeArchived", "true");
+      if (params.page != null) qs.set("page", String(params.page));
+      if (params.size != null) qs.set("size", String(params.size));
+      if (params.sortBy) qs.set("sortBy", params.sortBy);
+      if (params.direction) qs.set("direction", params.direction);
+      const suffix = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<InboxPageResponse>(`/api/v1/inbox${suffix}`);
+    },
+    getInboxOverview: () => requestJson<InboxOverview>("/api/v1/inbox/overview"),
+    getInboxDiagnostics: () => requestJson<InboxDiagnostics>("/api/v1/inbox/diagnostics"),
+    getInboxItem: (id) => requestJson<InboxItem>(`/api/v1/inbox/${encodeURIComponent(id)}`),
+    fetchInboxContentBlobUrl: async (id) => {
+      const response = await fetch(
+        `${normalizedBase}/api/v1/inbox/${encodeURIComponent(id)}/content`,
+        {
+          headers: { "X-DayFlow-Token": token },
+          credentials: "omit",
+        }
+      );
+      if (!response.ok) throw await parseError(response);
+      const blob = await response.blob();
+      return URL.createObjectURL(blob);
+    },
+    updateInboxItem: (id, patch) =>
+      requestJson<InboxItem>(`/api/v1/inbox/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      }),
+    retryInboxItem: (id) =>
+      requestJson<InboxItem>(`/api/v1/inbox/${encodeURIComponent(id)}/retry`, {
+        method: "POST",
+      }),
+    reviewInboxItem: (id) =>
+      requestJson<InboxItem>(`/api/v1/inbox/${encodeURIComponent(id)}/review`, {
+        method: "POST",
+      }),
+    archiveInboxItem: (id) =>
+      requestJson<InboxItem>(`/api/v1/inbox/${encodeURIComponent(id)}/archive`, {
+        method: "POST",
+      }),
+    deleteInboxItem: async (id) => {
+      const response = await fetch(
+        `${normalizedBase}/api/v1/inbox/${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+          headers: { "X-DayFlow-Token": token },
+          credentials: "omit",
+        }
+      );
+      if (!response.ok) throw await parseError(response);
+    },
   };
 }

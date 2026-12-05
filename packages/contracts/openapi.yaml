@@ -324,6 +324,208 @@ paths:
                   settings:
                     $ref: "#/components/schemas/ApplicationSettings"
 
+  /api/v1/inbox/text:
+    post:
+      operationId: captureInboxText
+      tags: [inbox]
+      summary: Capture a quick text note directly into Smart Inbox
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                title:
+                  type: string
+                  maxLength: 200
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 100000
+      responses:
+        "201":
+          description: Text item captured and ready for review
+        "400":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/inbox/files:
+    post:
+      operationId: captureInboxFile
+      tags: [inbox]
+      summary: Import a local PDF, PNG, or JPEG file (max 20 MB, SHA-256 deduplicated)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: File stored and queued for local extraction
+        "200":
+          description: Active duplicate detected via SHA-256; returns existing item
+        "400":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/inbox:
+    get:
+      operationId: listInboxItems
+      tags: [inbox]
+      summary: Paginated, filterable Smart Inbox list
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [RECEIVED, QUEUED, PROCESSING, READY_FOR_REVIEW, NEEDS_OCR, FAILED, ARCHIVED]
+        - name: captureType
+          in: query
+          schema:
+            type: string
+            enum: [TEXT, PDF, PNG, JPEG]
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: includeArchived
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/SizeParam"
+        - $ref: "#/components/parameters/SortByParam"
+        - $ref: "#/components/parameters/SortDirectionParam"
+      responses:
+        "200":
+          description: Paginated inbox items
+
+  /api/v1/inbox/overview:
+    get:
+      operationId: getInboxOverview
+      tags: [inbox]
+      summary: Real database-backed Smart Inbox counts
+      responses:
+        "200":
+          description: Aggregate counts by lifecycle status
+
+  /api/v1/inbox/diagnostics:
+    get:
+      operationId: getInboxDiagnostics
+      tags: [inbox]
+      summary: Local OCR availability, installed languages, and capture limits
+      responses:
+        "200":
+          description: Smart Inbox & OCR diagnostics
+
+  /api/v1/inbox/{id}:
+    get:
+      operationId: getInboxItem
+      tags: [inbox]
+      summary: Retrieve single inbox item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Inbox item details
+    patch:
+      operationId: updateInboxItem
+      tags: [inbox]
+      summary: Edit title and/or extracted text
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated inbox item
+    delete:
+      operationId: deleteInboxItem
+      tags: [inbox]
+      summary: Permanently delete inbox item and local vault file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /api/v1/inbox/{id}/content:
+    get:
+      operationId: getInboxItemContent
+      tags: [inbox]
+      summary: Stream original stored PDF/PNG/JPEG binary content
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Raw file bytes
+
+  /api/v1/inbox/{id}/retry:
+    post:
+      operationId: retryInboxItem
+      tags: [inbox]
+      summary: Re-queue file extraction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Re-queued inbox item
+
+  /api/v1/inbox/{id}/review:
+    post:
+      operationId: reviewInboxItem
+      tags: [inbox]
+      summary: Mark inbox item as reviewed by the user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Reviewed inbox item
+
+  /api/v1/inbox/{id}/archive:
+    post:
+      operationId: archiveInboxItem
+      tags: [inbox]
+      summary: Archive inbox item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Archived inbox item
+
 components:
   securitySchemes:
     SessionTokenAuth:

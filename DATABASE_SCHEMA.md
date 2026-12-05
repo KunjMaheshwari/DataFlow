@@ -191,11 +191,9 @@ erDiagram
 - **`backup_history`**: Audit log of local backups (`id`, `file_path`, `byte_size`, `sha256`, `trigger_type` [`MANUAL`, `SCHEDULED`, `PRE_MIGRATION`, `PRE_RESTORE`], `status` [`SUCCESS`, `FAILED`], `error_message`, `created_at`).
 - **`ai_jobs`**: Optional local Ollama job log (`id`, `job_type`, `entity_type`, `entity_id`, `model_name`, `status`, `result_json`, `error_message`, `created_at`, `completed_at`).
 
-### 4.2 Capture Module
-- **`inbox_items`**: Unprocessed quick-capture entries.
-  - `status`: `OPEN`, `CONVERTED`, `ARCHIVED`
-  - `source`: `QUICK_CAPTURE`, `CLIPBOARD`, `FILE_DROP`, `SHORTCUT`
-  - `converted_entity_type`: `TASK`, `NOTE`, `NULL`
+### 4.2 Smart Inbox & Universal Capture Module (`V3__smart_inbox.sql`)
+- **`inbox_items`**: Persistent local capture and extraction queue (`id`, `title`, `capture_type` [`TEXT`, `PDF`, `PNG`, `JPEG`], `original_filename`, `storage_reference`, `mime_type`, `file_size_bytes`, `sha256_checksum`, `processing_status` [`RECEIVED`, `QUEUED`, `PROCESSING`, `READY_FOR_REVIEW`, `NEEDS_OCR`, `FAILED`, `ARCHIVED`], `extracted_text`, `extracted_text_length`, `page_count`, `extraction_method`, `extraction_error_code`, `extraction_error_message`, `captured_at`, `processing_started_at`, `processing_completed_at`, `reviewed_at`, `archived_at`, `created_at`, `updated_at`).
+  - Indexed on `(processing_status, captured_at DESC)`, `(capture_type, captured_at DESC)`, and partial index on `sha256_checksum WHERE sha256_checksum IS NOT NULL`.
 
 ### 4.3 Commitments Module
 - **`projects`**: Organizational containers for tasks and notes.

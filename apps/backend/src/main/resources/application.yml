@@ -3,8 +3,8 @@ spring:
     name: dayflow-zero-backend
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 6MB
+      max-file-size: 21MB
+      max-request-size: 22MB
   datasource:
     driver-class-name: org.sqlite.JDBC
     url: jdbc:sqlite:${dayflow.data-dir}/db/dayflow.db?journal_mode=WAL&synchronous=FULL&foreign_keys=on&busy_timeout=5000
@@ -35,7 +35,9 @@ dayflow:
     watch-stdin-eof: true
     parent-pid: -1
   ocr:
+    enabled: true
     tesseract-path: ${DAYFLOW_TESSERACT_PATH:tesseract}
+    language: ${DAYFLOW_OCR_LANG:eng}
     timeout-seconds: 30
   ai:
     enabled: false

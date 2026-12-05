@@ -68,7 +68,7 @@ class SystemEndpointsIntegrationTest {
         JsonNode health = mapper.readTree(healthResp.body());
         assertThat(health.get("status").asText()).isEqualTo("UP");
         assertThat(health.get("version").asText()).isEqualTo("0.1.0");
-        assertThat(health.get("dbSchemaVersion").asText()).isEqualTo("2");
+        assertThat(health.get("dbSchemaVersion").asText()).isEqualTo("3");
         assertThat(health.get("uptimeMs").asLong()).isGreaterThanOrEqualTo(0);
 
         HttpRequest diagReq = HttpRequest.newBuilder()
