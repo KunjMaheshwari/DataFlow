@@ -1,4 +1,4 @@
-package com.dayflow.zero.system;
+package com.dayflow.zero.system.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.LinkedHashMap;

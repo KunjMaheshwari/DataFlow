@@ -5,6 +5,8 @@ info:
   description: >
     Local-only HTTP/JSON API served by the DayFlow Zero Java 21 Spring Boot
     modular monolith on 127.0.0.1:<ephemeral-port>.
+    This specification documents only endpoints currently implemented in the backend
+    plus shared API, error, header, and pagination conventions.
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html
@@ -25,191 +27,117 @@ paths:
       operationId: getSystemHealth
       tags: [system]
       summary: Liveness and readiness health check
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
       responses:
         "200":
-          description: Backend is healthy and database is ready
+          description: Backend is healthy and SQLite database is ready
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestIdHeader"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /api/v1/system/diagnostics:
     get:
       operationId: getSystemDiagnostics
       tags: [system]
-      summary: Local runtime diagnostics (SQLite, vault, Tesseract, Ollama)
+      summary: Local runtime diagnostics (SQLite, vault, optional Tesseract, optional Ollama)
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
       responses:
         "200":
           description: Environment diagnostic summary
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestIdHeader"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DiagnosticsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /api/v1/system/settings:
     get:
       operationId: getSystemSettings
       tags: [system]
-      summary: Retrieve all user settings
+      summary: Retrieve all persisted application settings
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
       responses:
         "200":
           description: Current user settings key-value map
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestIdHeader"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SettingsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     patch:
       operationId: patchSystemSettings
       tags: [system]
-      summary: Upsert one or more user settings
+      summary: Upsert one or more application settings
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              minProperties: 1
               additionalProperties: true
       responses:
         "200":
           description: Updated user settings key-value map
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestIdHeader"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SettingsResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /api/v1/system/shutdown:
     post:
       operationId: shutdownBackend
       tags: [system]
-      summary: Gracefully checkpoint SQLite WAL and terminate the backend
+      summary: Gracefully checkpoint SQLite WAL and terminate the local backend
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
       responses:
         "202":
-          description: Shutdown initiated
-
-  /api/v1/inbox:
-    get:
-      operationId: listInboxItems
-      tags: [capture]
-      summary: List inbox items
-      parameters:
-        - name: status
-          in: query
-          schema:
-            type: string
-            enum: [OPEN, CONVERTED, ARCHIVED]
-            default: OPEN
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 200
-            default: 50
-        - name: cursor
-          in: query
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Paginated inbox items
+          description: Graceful shutdown initiated
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestIdHeader"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/InboxListResponse"
-    post:
-      operationId: createInboxItem
-      tags: [capture]
-      summary: Quick-capture a new inbox item
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [content]
-              properties:
-                content:
-                  type: string
-                  minLength: 1
-                source:
-                  type: string
-                  enum: [QUICK_CAPTURE, CLIPBOARD, FILE_DROP, SHORTCUT]
-                  default: QUICK_CAPTURE
-      responses:
-        "201":
-          description: Inbox item created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/InboxItem"
-
-  /api/v1/tasks:
-    get:
-      operationId: listTasks
-      tags: [commitments]
-      summary: Query tasks by view, project, tag, or status
-      parameters:
-        - name: view
-          in: query
-          schema:
-            type: string
-            enum: [today, upcoming, project, completed]
-        - name: projectId
-          in: query
-          schema:
-            type: string
-        - name: status
-          in: query
-          schema:
-            type: string
-            enum: [TODO, IN_PROGRESS, DONE, CANCELLED]
-      responses:
-        "200":
-          description: Paginated task list
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TaskListResponse"
-
-  /api/v1/search:
-    get:
-      operationId: searchWorkspace
-      tags: [knowledge]
-      summary: Unified FTS5 local full-text search
-      parameters:
-        - name: q
-          in: query
-          required: true
-          schema:
-            type: string
-            minLength: 1
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 30
-      responses:
-        "200":
-          description: Ranked search results
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SearchResponse"
-
-  /api/v1/backups:
-    post:
-      operationId: createBackup
-      tags: [backup]
-      summary: Create a verified local SQLite + vault backup archive
-      responses:
-        "201":
-          description: Backup created and verified
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BackupRecord"
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [SHUTTING_DOWN]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
 components:
   securitySchemes:
@@ -217,22 +145,104 @@ components:
       type: apiKey
       in: header
       name: X-DayFlow-Token
+      description: >
+        Per-launch 256-bit CSPRNG token delivered by the Tauri supervisor via stdin.
+        Must never be placed in URL query parameters or cookies.
+
+  parameters:
+    RequestIdHeader:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: Optional client correlation ID (1-64 chars, [a-zA-Z0-9._-]). Generated automatically if omitted.
+      schema:
+        type: string
+        maxLength: 64
+        pattern: "^[a-zA-Z0-9._-]+$"
+    PageParam:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    SizeParam:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    SortByParam:
+      name: sortBy
+      in: query
+      required: false
+      description: Allowlisted API field name to sort by (never raw SQL).
+      schema:
+        type: string
+    SortDirectionParam:
+      name: direction
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: asc
+
+  headers:
+    RequestIdHeader:
+      description: Request correlation identifier echoed on every response.
+      schema:
+        type: string
 
   responses:
-    Unauthorized:
-      description: Missing or invalid X-DayFlow-Token
+    ValidationError:
+      description: Request validation or domain invariant failure (RFC 9457)
       content:
-        application/json:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Unauthorized:
+      description: Missing or invalid X-DayFlow-Token or token supplied in URL
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Forbidden:
+      description: Non-loopback client, invalid Host header, or disallowed Origin
+      content:
+        application/problem+json:
           schema:
             $ref: "#/components/schemas/ApiError"
 
   schemas:
+    FieldErrorDetail:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
     ApiError:
       type: object
       required: [code, title, status, timestamp]
       properties:
         code:
           type: string
+          enum:
+            - UNAUTHORIZED
+            - FORBIDDEN
+            - NOT_FOUND
+            - VALIDATION_ERROR
+            - CONFLICT
+            - DATABASE_BUSY
+            - ENGINE_UNAVAILABLE
+            - INTERNAL_ERROR
         title:
           type: string
         status:
@@ -242,29 +252,34 @@ components:
         timestamp:
           type: string
           format: date-time
+        requestId:
+          type: string
         errors:
           type: array
           items:
-            type: object
-            properties:
-              field:
-                type: string
-              message:
-                type: string
+            $ref: "#/components/schemas/FieldErrorDetail"
 
-    PageInfo:
+    PageMetadata:
       type: object
-      required: [limit, hasMore]
+      required: [page, size, totalElements, totalPages, hasNext, hasPrevious]
       properties:
-        limit:
+        page:
           type: integer
-        nextCursor:
-          type: string
-          nullable: true
-        hasMore:
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+        hasNext:
           type: boolean
-        total:
-          type: integer
+        hasPrevious:
+          type: boolean
 
     HealthResponse:
       type: object
@@ -282,7 +297,7 @@ components:
 
     DiagnosticsResponse:
       type: object
-      required: [dataDir, dbSizeBytes, vaultSizeBytes, tesseractAvailable, ollamaEnabled]
+      required: [dataDir, dbSizeBytes, vaultSizeBytes, tesseractAvailable, ollamaEnabled, ollamaReachable]
       properties:
         dataDir:
           type: string
@@ -307,124 +322,3 @@ components:
         settings:
           type: object
           additionalProperties: true
-
-    InboxItem:
-      type: object
-      required: [id, content, source, status, createdAt, updatedAt]
-      properties:
-        id:
-          type: string
-        content:
-          type: string
-        source:
-          type: string
-        status:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-
-    InboxListResponse:
-      type: object
-      required: [items, page]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/InboxItem"
-        page:
-          $ref: "#/components/schemas/PageInfo"
-
-    Task:
-      type: object
-      required: [id, title, status, priority, createdAt, updatedAt]
-      properties:
-        id:
-          type: string
-        projectId:
-          type: string
-          nullable: true
-        title:
-          type: string
-        descriptionMd:
-          type: string
-        status:
-          type: string
-          enum: [TODO, IN_PROGRESS, DONE, CANCELLED]
-        priority:
-          type: string
-          enum: [LOW, MEDIUM, HIGH, URGENT]
-        dueAt:
-          type: string
-          format: date-time
-          nullable: true
-        completedAt:
-          type: string
-          format: date-time
-          nullable: true
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-
-    TaskListResponse:
-      type: object
-      required: [items, page]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Task"
-        page:
-          $ref: "#/components/schemas/PageInfo"
-
-    SearchResponse:
-      type: object
-      required: [query, hits]
-      properties:
-        query:
-          type: string
-        hits:
-          type: array
-          items:
-            type: object
-            required: [entityType, entityId, title, snippet, rank]
-            properties:
-              entityType:
-                type: string
-                enum: [TASK, NOTE, ATTACHMENT]
-              entityId:
-                type: string
-              title:
-                type: string
-              snippet:
-                type: string
-              rank:
-                type: number
-
-    BackupRecord:
-      type: object
-      required: [id, filePath, byteSize, sha256, triggerType, status, createdAt]
-      properties:
-        id:
-          type: string
-        filePath:
-          type: string
-        byteSize:
-          type: integer
-        sha256:
-          type: string
-        triggerType:
-          type: string
-          enum: [MANUAL, SCHEDULED, PRE_MIGRATION, PRE_RESTORE]
-        status:
-          type: string
-          enum: [SUCCESS, FAILED]
-        createdAt:
-          type: string
-          format: date-time

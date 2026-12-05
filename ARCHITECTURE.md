@@ -77,7 +77,7 @@ All backend code lives in a single Spring Boot deployable under `com.dayflow.zer
 1. Public module service interfaces (`*.api` or `*Service` entrypoints), or
 2. In-process domain events via Spring's `ApplicationEventPublisher` (decoupled, synchronous or `@TransactionalEventListener`).
 
-Direct cross-module repository/table writes are **forbidden** and will be enforced via ArchUnit tests in Phase 1.
+Direct cross-module repository/table writes are **forbidden** and enforced via ArchUnit tests (`ModuleBoundaryArchTest`). Each module follows the `api / application / domain / infrastructure` layered convention documented in [docs/backend/BACKEND_ENGINEERING_STANDARDS.md](./docs/backend/BACKEND_ENGINEERING_STANDARDS.md).
 
 | Module Package | Owns Tables | Public Contract / Responsibilities | Allowed Dependencies |
 | :--- | :--- | :--- | :--- |

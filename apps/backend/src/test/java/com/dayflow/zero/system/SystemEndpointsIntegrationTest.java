@@ -2,7 +2,9 @@ package com.dayflow.zero.system;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.dayflow.zero.common.CorrelationIdFilter;
 import com.dayflow.zero.security.LocalSecurityFilter;
+import com.dayflow.zero.system.infrastructure.ParentProcessWatchdog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.PipedInputStream;
@@ -52,14 +54,17 @@ class SystemEndpointsIntegrationTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
-    void shouldReturnHealthAndDiagnostics() throws Exception {
+    void shouldReturnHealthAndDiagnosticsWithCorrelationHeader() throws Exception {
         HttpRequest healthReq = HttpRequest.newBuilder()
                 .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/system/health"))
                 .header(LocalSecurityFilter.TOKEN_HEADER, TEST_TOKEN)
+                .header(CorrelationIdFilter.REQUEST_ID_HEADER, "phase3-trace-001")
                 .GET()
                 .build();
         HttpResponse<String> healthResp = http.send(healthReq, HttpResponse.BodyHandlers.ofString());
         assertThat(healthResp.statusCode()).isEqualTo(200);
+        assertThat(healthResp.headers().firstValue(CorrelationIdFilter.REQUEST_ID_HEADER))
+                .contains("phase3-trace-001");
         JsonNode health = mapper.readTree(healthResp.body());
         assertThat(health.get("status").asText()).isEqualTo("UP");
         assertThat(health.get("version").asText()).isEqualTo("0.1.0");
@@ -73,6 +78,7 @@ class SystemEndpointsIntegrationTest {
                 .build();
         HttpResponse<String> diagResp = http.send(diagReq, HttpResponse.BodyHandlers.ofString());
         assertThat(diagResp.statusCode()).isEqualTo(200);
+        assertThat(diagResp.headers().firstValue(CorrelationIdFilter.REQUEST_ID_HEADER)).isPresent();
         JsonNode diag = mapper.readTree(diagResp.body());
         assertThat(diag.get("dataDir").asText()).isEqualTo(TEMP_DATA_DIR.toAbsolutePath().normalize().toString());
         assertThat(diag.get("dbSizeBytes").asLong()).isGreaterThan(0);
@@ -105,6 +111,48 @@ class SystemEndpointsIntegrationTest {
     }
 
     @Test
+    void shouldReturnRfc9457ValidationErrorsForInvalidSettingsAndMalformedJson() throws Exception {
+        // Invalid key characters
+        HttpRequest invalidKeyReq = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/system/settings"))
+                .header(LocalSecurityFilter.TOKEN_HEADER, TEST_TOKEN)
+                .header(CorrelationIdFilter.REQUEST_ID_HEADER, "phase3-invalid-key")
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"bad key!\":\"x\"}"))
+                .build();
+        HttpResponse<String> invalidKeyResp = http.send(invalidKeyReq, HttpResponse.BodyHandlers.ofString());
+        assertThat(invalidKeyResp.statusCode()).isEqualTo(400);
+        assertThat(invalidKeyResp.headers().firstValue("Content-Type").orElse(""))
+                .contains("application/problem+json");
+        JsonNode err = mapper.readTree(invalidKeyResp.body());
+        assertThat(err.get("code").asText()).isEqualTo("VALIDATION_ERROR");
+        assertThat(err.get("requestId").asText()).isEqualTo("phase3-invalid-key");
+        assertThat(err.get("errors").isArray()).isTrue();
+
+        // Empty settings object rejected by Jakarta @NotEmpty
+        HttpRequest emptyReq = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/system/settings"))
+                .header(LocalSecurityFilter.TOKEN_HEADER, TEST_TOKEN)
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{}"))
+                .build();
+        HttpResponse<String> emptyResp = http.send(emptyReq, HttpResponse.BodyHandlers.ofString());
+        assertThat(emptyResp.statusCode()).isEqualTo(400);
+
+        // Malformed JSON rejected cleanly
+        HttpRequest malformedReq = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/system/settings"))
+                .header(LocalSecurityFilter.TOKEN_HEADER, TEST_TOKEN)
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{not-valid-json"))
+                .build();
+        HttpResponse<String> malformedResp = http.send(malformedReq, HttpResponse.BodyHandlers.ofString());
+        assertThat(malformedResp.statusCode()).isEqualTo(400);
+        assertThat(mapper.readTree(malformedResp.body()).get("code").asText())
+                .isEqualTo("VALIDATION_ERROR");
+    }
+
+    @Test
     void shouldTriggerParentWatchdogOnStdinEof() throws Exception {
         PipedOutputStream parentOut = new PipedOutputStream();
         PipedInputStream childIn = new PipedInputStream(parentOut);
@@ -112,7 +160,6 @@ class SystemEndpointsIntegrationTest {
 
         ParentProcessWatchdog.startStdinWatcher(childIn, shutdownTriggered::countDown);
 
-        // Simulate parent dying by closing the pipe
         parentOut.close();
 
         assertThat(shutdownTriggered.await(2, TimeUnit.SECONDS)).isTrue();

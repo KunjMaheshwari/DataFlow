@@ -27,7 +27,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * 5. Constant-time X-DayFlow-Token validation on all protected API endpoints.
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class LocalSecurityFilter extends OncePerRequestFilter {
 
     public static final String TOKEN_HEADER = "X-DayFlow-Token";
@@ -168,7 +168,8 @@ public class LocalSecurityFilter extends OncePerRequestFilter {
         response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
         response.setHeader(HttpHeaders.VARY, HttpHeaders.ORIGIN);
         response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-        response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, "Content-Type, Accept, " + TOKEN_HEADER);
+        response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, "Content-Type, Accept, X-Request-Id, " + TOKEN_HEADER);
+        response.setHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "X-Request-Id");
         response.setHeader(HttpHeaders.ACCESS_CONTROL_MAX_AGE, "600");
     }
 

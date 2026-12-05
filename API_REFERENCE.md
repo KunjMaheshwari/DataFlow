@@ -12,30 +12,34 @@ Every HTTP request to `/api/v1/*` **MUST** include the per-launch session token 
 
 ```http
 X-DayFlow-Token: <64-hex-char-csprng-token>
+X-Request-Id: <optional-client-correlation-id>
 Content-Type: application/json
 Accept: application/json
 ```
 
-Requests without a valid `X-DayFlow-Token`, or originating from a non-loopback address or disallowed `Origin`/`Host`, are immediately rejected with `401 Unauthorized` or `403 Forbidden`.
+Requests without a valid `X-DayFlow-Token`, or originating from a non-loopback address or disallowed `Origin`/`Host`, are immediately rejected with `401 Unauthorized` or `403 Forbidden`. Every response echoes `X-Request-Id`.
 
 ---
 
 ## 2. Standard Response & Error Envelopes
 
 ### 2.1 Paginated List Envelope
+Query parameters: `?page=0&size=25&sortBy=<allowlistedField>&direction=asc|desc` (max `size = 100`).
 ```json
 {
   "items": [],
   "page": {
-    "limit": 50,
-    "nextCursor": "01JEXAMP1ECURS0R",
-    "hasMore": true,
-    "total": 142
+    "page": 0,
+    "size": 25,
+    "totalElements": 142,
+    "totalPages": 6,
+    "hasNext": true,
+    "hasPrevious": false
   }
 }
 ```
 
-### 2.2 Error Envelope (RFC 9457 / Problem Details Compatible)
+### 2.2 Error Envelope (`application/problem+json`, RFC 9457 Compatible)
 ```json
 {
   "code": "VALIDATION_ERROR",
@@ -43,6 +47,7 @@ Requests without a valid `X-DayFlow-Token`, or originating from a non-loopback a
   "status": 400,
   "detail": "Field 'dueAt' must be a valid UTC ISO-8601 timestamp.",
   "timestamp": "2026-12-05T05:15:00.000Z",
+  "requestId": "9f8c2a1e-4b3a-4f10-a0c3-1234567890ab",
   "errors": [
     { "field": "dueAt", "message": "Invalid ISO-8601 format" }
   ]

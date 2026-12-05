@@ -1,5 +1,6 @@
-package com.dayflow.zero.system;
+package com.dayflow.zero.system.infrastructure;
 
+import com.dayflow.zero.system.application.ShutdownService;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Optional;
@@ -12,9 +13,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Detects abrupt parent-process death so the Java backend never lingers as an orphan
- * holding the SQLite lock:
- * 1. Watches stdin for EOF (the Tauri supervisor keeps stdin open for the full lifetime).
- * 2. Optionally monitors --dayflow.lifecycle.parent-pid liveness via ProcessHandle.
+ * holding the SQLite lock.
  */
 @Component
 public class ParentProcessWatchdog {
@@ -44,7 +43,7 @@ public class ParentProcessWatchdog {
         }
     }
 
-    static Thread startStdinWatcher(InputStream inputStream, Runnable onParentGone) {
+    public static Thread startStdinWatcher(InputStream inputStream, Runnable onParentGone) {
         Thread thread = new Thread(() -> {
             try {
                 while (inputStream.read() != -1) {
@@ -62,7 +61,7 @@ public class ParentProcessWatchdog {
         return thread;
     }
 
-    static Thread startParentPidWatcher(long pid, Runnable onParentGone) {
+    public static Thread startParentPidWatcher(long pid, Runnable onParentGone) {
         Thread thread = new Thread(() -> {
             Optional<ProcessHandle> handle = ProcessHandle.of(pid);
             if (handle.isEmpty() || !handle.get().isAlive()) {

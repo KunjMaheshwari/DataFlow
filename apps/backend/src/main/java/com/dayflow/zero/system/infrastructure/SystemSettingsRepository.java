@@ -1,5 +1,6 @@
-package com.dayflow.zero.system.repository;
+package com.dayflow.zero.system.infrastructure;
 
+import com.dayflow.zero.system.domain.SettingKey;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -24,7 +25,7 @@ public class SystemSettingsRepository {
         return result;
     }
 
-    public void upsert(String key, String valueJson, Instant updatedAt) {
+    public void upsert(SettingKey key, String valueJson, Instant updatedAt) {
         jdbcClient.sql("""
                 INSERT INTO app_settings (key, value_json, updated_at)
                 VALUES (:key, :valueJson, :updatedAt)
@@ -32,7 +33,7 @@ public class SystemSettingsRepository {
                     value_json = excluded.value_json,
                     updated_at = excluded.updated_at
                 """)
-                .param("key", key)
+                .param("key", key.value())
                 .param("valueJson", valueJson)
                 .param("updatedAt", updatedAt.toString())
                 .update();

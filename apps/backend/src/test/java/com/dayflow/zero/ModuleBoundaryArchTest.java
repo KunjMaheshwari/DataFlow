@@ -1,6 +1,7 @@
 package com.dayflow.zero;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -8,13 +9,19 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
 /**
- * Enforces modular monolith package boundaries defined in ARCHITECTURE.md.
+ * Enforces modular monolith package boundaries and layered dependency direction
+ * defined in ARCHITECTURE.md and docs/backend/BACKEND_ENGINEERING_STANDARDS.md.
  */
 @AnalyzeClasses(
         packages = "com.dayflow.zero",
         importOptions = ImportOption.DoNotIncludeTests.class
 )
 class ModuleBoundaryArchTest {
+
+    @ArchTest
+    static final ArchRule modulesMustBeFreeOfCycles = slices()
+            .matching("com.dayflow.zero.(*)..")
+            .should().beFreeOfCycles();
 
     @ArchTest
     static final ArchRule commonMustNotDependOnFeatureModules = noClasses()
@@ -44,7 +51,23 @@ class ModuleBoundaryArchTest {
             );
 
     @ArchTest
-    static final ArchRule repositoriesMustNotBeAccessedAcrossModules = noClasses()
+    static final ArchRule apiLayerMustNotDirectlyAccessInfrastructure = noClasses()
+            .that().resideInAPackage("..api..")
+            .should().dependOnClassesThat().resideInAPackage("..infrastructure..");
+
+    @ArchTest
+    static final ArchRule domainLayerMustRemainPureAndFrameworkIndependent = noClasses()
+            .that().resideInAPackage("..domain..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "..api..",
+                    "..application..",
+                    "..infrastructure..",
+                    "org.springframework.web..",
+                    "org.springframework.jdbc.."
+            );
+
+    @ArchTest
+    static final ArchRule infrastructureMustNotBeAccessedAcrossModules = noClasses()
             .that().resideOutsideOfPackage("..system..")
-            .should().dependOnClassesThat().resideInAPackage("..system.repository..");
+            .should().dependOnClassesThat().resideInAPackage("..system.infrastructure..");
 }

@@ -1,6 +1,6 @@
-package com.dayflow.zero.system;
+package com.dayflow.zero.system.application;
 
-import com.dayflow.zero.system.repository.SystemSettingsRepository;
+import com.dayflow.zero.system.infrastructure.SystemSettingsRepository;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,7 +39,6 @@ public class ShutdownService {
 
         Runnable shutdownTask = () -> {
             try {
-                // Brief pause when async so HTTP 202 response flushes cleanly to caller
                 if (async) {
                     Thread.sleep(100);
                 }
