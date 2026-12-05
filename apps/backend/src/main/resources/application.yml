@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: dayflow-zero-backend
+  datasource:
+    driver-class-name: org.sqlite.JDBC
+    url: jdbc:sqlite:${dayflow.data-dir}/db/dayflow.db?journal_mode=WAL&synchronous=FULL&foreign_keys=on&busy_timeout=5000
+    hikari:
+      # Single serialized writer pool prevents SQLITE_BUSY contention
+      maximum-pool-size: 1
+      minimum-idle: 1
+      pool-name: DayFlowSQLitePool
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+
+server:
+  # Strictly loopback-only; ephemeral port in production
+  address: 127.0.0.1
+  port: 0
+  shutdown: graceful
+
+dayflow:
+  data-dir: ${DAYFLOW_DATA_DIR:${user.home}/.dayflow-zero}
+  security:
+    session-token: ${DAYFLOW_SESSION_TOKEN:}
+  ocr:
+    tesseract-path: ${DAYFLOW_TESSERACT_PATH:tesseract}
+    timeout-seconds: 30
+  ai:
+    enabled: false
+    ollama-base-url: ${DAYFLOW_OLLAMA_URL:http://127.0.0.1:11434}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+server:
+  address: 127.0.0.1
+  port: 18420

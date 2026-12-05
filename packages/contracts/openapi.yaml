@@ -1,0 +1,391 @@
+openapi: 3.1.0
+info:
+  title: DayFlow Zero Local API
+  version: 0.1.0
+  description: >
+    Local-only HTTP/JSON API served by the DayFlow Zero Java 21 Spring Boot
+    modular monolith on 127.0.0.1:<ephemeral-port>.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+servers:
+  - url: http://127.0.0.1:{port}
+    description: Local loopback backend supervised by Tauri 2
+    variables:
+      port:
+        default: "18420"
+
+security:
+  - SessionTokenAuth: []
+
+paths:
+  /api/v1/system/health:
+    get:
+      operationId: getSystemHealth
+      tags: [system]
+      summary: Liveness and readiness health check
+      responses:
+        "200":
+          description: Backend is healthy and database is ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/system/diagnostics:
+    get:
+      operationId: getSystemDiagnostics
+      tags: [system]
+      summary: Local runtime diagnostics (SQLite, vault, Tesseract, Ollama)
+      responses:
+        "200":
+          description: Environment diagnostic summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiagnosticsResponse"
+
+  /api/v1/system/shutdown:
+    post:
+      operationId: shutdownBackend
+      tags: [system]
+      summary: Gracefully checkpoint SQLite WAL and terminate the backend
+      responses:
+        "202":
+          description: Shutdown initiated
+
+  /api/v1/inbox:
+    get:
+      operationId: listInboxItems
+      tags: [capture]
+      summary: List inbox items
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [OPEN, CONVERTED, ARCHIVED]
+            default: OPEN
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paginated inbox items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxListResponse"
+    post:
+      operationId: createInboxItem
+      tags: [capture]
+      summary: Quick-capture a new inbox item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                source:
+                  type: string
+                  enum: [QUICK_CAPTURE, CLIPBOARD, FILE_DROP, SHORTCUT]
+                  default: QUICK_CAPTURE
+      responses:
+        "201":
+          description: Inbox item created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxItem"
+
+  /api/v1/tasks:
+    get:
+      operationId: listTasks
+      tags: [commitments]
+      summary: Query tasks by view, project, tag, or status
+      parameters:
+        - name: view
+          in: query
+          schema:
+            type: string
+            enum: [today, upcoming, project, completed]
+        - name: projectId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [TODO, IN_PROGRESS, DONE, CANCELLED]
+      responses:
+        "200":
+          description: Paginated task list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskListResponse"
+
+  /api/v1/search:
+    get:
+      operationId: searchWorkspace
+      tags: [knowledge]
+      summary: Unified FTS5 local full-text search
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 30
+      responses:
+        "200":
+          description: Ranked search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
+
+  /api/v1/backups:
+    post:
+      operationId: createBackup
+      tags: [backup]
+      summary: Create a verified local SQLite + vault backup archive
+      responses:
+        "201":
+          description: Backup created and verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupRecord"
+
+components:
+  securitySchemes:
+    SessionTokenAuth:
+      type: apiKey
+      in: header
+      name: X-DayFlow-Token
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid X-DayFlow-Token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+
+  schemas:
+    ApiError:
+      type: object
+      required: [code, title, status, timestamp]
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+    PageInfo:
+      type: object
+      required: [limit, hasMore]
+      properties:
+        limit:
+          type: integer
+        nextCursor:
+          type: string
+          nullable: true
+        hasMore:
+          type: boolean
+        total:
+          type: integer
+
+    HealthResponse:
+      type: object
+      required: [status, version, dbSchemaVersion, uptimeMs]
+      properties:
+        status:
+          type: string
+          enum: [UP]
+        version:
+          type: string
+        dbSchemaVersion:
+          type: string
+        uptimeMs:
+          type: integer
+
+    DiagnosticsResponse:
+      type: object
+      required: [dataDir, dbSizeBytes, vaultSizeBytes, tesseractAvailable, ollamaEnabled]
+      properties:
+        dataDir:
+          type: string
+        dbSizeBytes:
+          type: integer
+        vaultSizeBytes:
+          type: integer
+        tesseractAvailable:
+          type: boolean
+        tesseractVersion:
+          type: string
+          nullable: true
+        ollamaEnabled:
+          type: boolean
+        ollamaReachable:
+          type: boolean
+
+    InboxItem:
+      type: object
+      required: [id, content, source, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        content:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    InboxListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InboxItem"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+
+    Task:
+      type: object
+      required: [id, title, status, priority, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+          nullable: true
+        title:
+          type: string
+        descriptionMd:
+          type: string
+        status:
+          type: string
+          enum: [TODO, IN_PROGRESS, DONE, CANCELLED]
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, URGENT]
+        dueAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    TaskListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Task"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+
+    SearchResponse:
+      type: object
+      required: [query, hits]
+      properties:
+        query:
+          type: string
+        hits:
+          type: array
+          items:
+            type: object
+            required: [entityType, entityId, title, snippet, rank]
+            properties:
+              entityType:
+                type: string
+                enum: [TASK, NOTE, ATTACHMENT]
+              entityId:
+                type: string
+              title:
+                type: string
+              snippet:
+                type: string
+              rank:
+                type: number
+
+    BackupRecord:
+      type: object
+      required: [id, filePath, byteSize, sha256, triggerType, status, createdAt]
+      properties:
+        id:
+          type: string
+        filePath:
+          type: string
+        byteSize:
+          type: integer
+        sha256:
+          type: string
+        triggerType:
+          type: string
+          enum: [MANUAL, SCHEDULED, PRE_MIGRATION, PRE_RESTORE]
+        status:
+          type: string
+          enum: [SUCCESS, FAILED]
+        createdAt:
+          type: string
+          format: date-time

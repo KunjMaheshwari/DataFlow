@@ -1,0 +1,260 @@
+# Database Schema — DayFlow Zero
+
+- **Database Engine:** SQLite 3 (via `sqlite-jdbc`)
+- **Migration Tool:** Flyway (`apps/backend/src/main/resources/db/migration/`)
+- **Data Access Layer:** Spring JDBC (`JdbcClient` / `NamedParameterJdbcTemplate` — no Hibernate/JPA)
+
+---
+
+## 1. SQLite Connection & PRAGMA Configuration
+
+Every SQLite connection initialized by the backend MUST apply the following PRAGMAs:
+
+```sql
+PRAGMA journal_mode = WAL;          -- Concurrent readers + crash-safe writes
+PRAGMA synchronous = FULL;          -- Zero data loss on abrupt power/OS failure
+PRAGMA foreign_keys = ON;           -- Enforce referential integrity (off by default in SQLite!)
+PRAGMA busy_timeout = 5000;         -- Wait up to 5s on write contention before SQLITE_BUSY
+PRAGMA temp_store = MEMORY;         -- Keep temp sort/index tables in RAM
+PRAGMA cache_size = -16000;         -- ~16 MB page cache
+```
+
+### Concurrency Model
+SQLite allows multiple concurrent readers in WAL mode but **only one writer at a time**.
+- HikariCP is configured with `maximum-pool-size = 1` for write transactions (or a dedicated single-connection write pool + small read-only pool if needed in later phases). In Phase 1–3, a single serialized connection pool (`maximum-pool-size = 1`) completely eliminates `SQLITE_BUSY` deadlocks while easily sustaining > 5,000 local transactions/sec.
+
+---
+
+## 2. Schema Conventions
+
+- **Primary Keys:** `TEXT` storing **ULID** (26-char Crockford Base32, lexicographically sortable by creation time, collision-free offline).
+- **Timestamps:** `TEXT` storing UTC **ISO-8601** strings with millisecond precision (`YYYY-MM-DDTHH:MM:SS.SSSZ`), e.g. `2026-12-05T05:15:00.000Z`.
+- **Dates (date-only):** `TEXT` storing `YYYY-MM-DD`.
+- **Booleans:** `INTEGER` with `CHECK (col IN (0, 1))`.
+- **Soft Delete / Archival:** Core user entities (`projects`, `tasks`, `notes`, `attachments`) support `archived_at` and/or `deleted_at` for safe undo/trash recovery before hard purge.
+
+---
+
+## 3. Entity-Relationship Diagram
+
+```mermaid
+erDiagram
+    projects ||--o{ tasks : "contains"
+    projects ||--o{ notes : "organizes"
+    tasks ||--o{ task_checklist_items : "has"
+    tasks ||--o{ reminders : "triggers"
+    tasks ||--o| recurrence_rules : "repeats_by"
+    tasks ||--o{ entity_links : "links_to"
+    notes ||--o{ entity_links : "links_to"
+    attachments ||--o{ entity_links : "attached_to"
+    attachments ||--o{ document_extractions : "extracted_into"
+    tags ||--o{ entity_tags : "labels"
+    tags ||--o{ tags : "parent_of"
+    inbox_items }o--o| tasks : "converted_to"
+    inbox_items }o--o| notes : "converted_to"
+
+    projects {
+        TEXT id PK
+        TEXT name
+        TEXT description
+        TEXT color
+        TEXT icon
+        INTEGER sort_order
+        TEXT archived_at
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    tasks {
+        TEXT id PK
+        TEXT project_id FK
+        TEXT title
+        TEXT description_md
+        TEXT status
+        TEXT priority
+        TEXT start_date
+        TEXT due_at
+        TEXT completed_at
+        INTEGER sort_order
+        TEXT deleted_at
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    task_checklist_items {
+        TEXT id PK
+        TEXT task_id FK
+        TEXT title
+        INTEGER is_completed
+        INTEGER sort_order
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    recurrence_rules {
+        TEXT id PK
+        TEXT task_id FK
+        TEXT rrule
+        TEXT timezone
+        TEXT next_occurrence_at
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    reminders {
+        TEXT id PK
+        TEXT task_id FK
+        TEXT remind_at
+        TEXT snoozed_until
+        TEXT status
+        TEXT fired_at
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    inbox_items {
+        TEXT id PK
+        TEXT content
+        TEXT source
+        TEXT status
+        TEXT converted_entity_type
+        TEXT converted_entity_id
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    notes {
+        TEXT id PK
+        TEXT project_id FK
+        TEXT title
+        TEXT body_md
+        INTEGER is_pinned
+        TEXT deleted_at
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    tags {
+        TEXT id PK
+        TEXT parent_id FK
+        TEXT name
+        TEXT color
+        TEXT created_at
+    }
+
+    entity_tags {
+        TEXT entity_type PK
+        TEXT entity_id PK
+        TEXT tag_id PK
+        TEXT created_at
+    }
+
+    attachments {
+        TEXT id PK
+        TEXT original_filename
+        TEXT mime_type
+        INTEGER byte_size
+        TEXT sha256
+        TEXT vault_rel_path
+        TEXT ocr_status
+        TEXT deleted_at
+        TEXT created_at
+    }
+
+    document_extractions {
+        TEXT id PK
+        TEXT attachment_id FK
+        TEXT extractor_type
+        TEXT extracted_text
+        INTEGER page_count
+        TEXT language
+        TEXT error_message
+        TEXT extracted_at
+    }
+
+    entity_links {
+        TEXT source_type PK
+        TEXT source_id PK
+        TEXT target_type PK
+        TEXT target_id PK
+        TEXT created_at
+    }
+```
+
+---
+
+## 4. Table Definitions & Relationships
+
+### 4.1 System & Operations Tables
+- **`app_settings`**: Key-value store for user preferences (`key TEXT PRIMARY KEY`, `value_json TEXT NOT NULL`, `updated_at TEXT NOT NULL`).
+- **`backup_history`**: Audit log of local backups (`id`, `file_path`, `byte_size`, `sha256`, `trigger_type` [`MANUAL`, `SCHEDULED`, `PRE_MIGRATION`, `PRE_RESTORE`], `status` [`SUCCESS`, `FAILED`], `error_message`, `created_at`).
+- **`ai_jobs`**: Optional local Ollama job log (`id`, `job_type`, `entity_type`, `entity_id`, `model_name`, `status`, `result_json`, `error_message`, `created_at`, `completed_at`).
+
+### 4.2 Capture Module
+- **`inbox_items`**: Unprocessed quick-capture entries.
+  - `status`: `OPEN`, `CONVERTED`, `ARCHIVED`
+  - `source`: `QUICK_CAPTURE`, `CLIPBOARD`, `FILE_DROP`, `SHORTCUT`
+  - `converted_entity_type`: `TASK`, `NOTE`, `NULL`
+
+### 4.3 Commitments Module
+- **`projects`**: Organizational containers for tasks and notes.
+- **`tasks`**: Core commitment records.
+  - `project_id` → `projects(id) ON DELETE SET NULL`
+  - `status`: `TODO`, `IN_PROGRESS`, `DONE`, `CANCELLED`
+  - `priority`: `LOW`, `MEDIUM`, `HIGH`, `URGENT`
+- **`task_checklist_items`**: Subtasks/checklist items belonging to a task (`task_id` → `tasks(id) ON DELETE CASCADE`).
+- **`recurrence_rules`**: RFC 5545 `RRULE` schedules (`task_id` → `tasks(id) ON DELETE CASCADE`, unique per task).
+- **`reminders`**: Scheduled local notification triggers (`task_id` → `tasks(id) ON DELETE CASCADE`).
+  - `status`: `PENDING`, `SNOOZED`, `FIRED`, `DISMISSED`
+
+### 4.4 Knowledge Module
+- **`notes`**: Markdown documents optionally linked to a project (`project_id` → `projects(id) ON DELETE SET NULL`).
+- **`tags`**: Flat or nested labels (`parent_id` → `tags(id) ON DELETE SET NULL`, unique `name` per parent).
+- **`entity_tags`**: Polymorphic join table linking tags to `TASK`, `NOTE`, or `ATTACHMENT` (`tag_id` → `tags(id) ON DELETE CASCADE`).
+- **`entity_links`**: Polymorphic association table linking `ATTACHMENT` ↔ `TASK`/`NOTE` and `NOTE` ↔ `TASK`.
+
+### 4.5 Documents Module
+- **`attachments`**: Metadata for files stored in the content-addressed vault (`sha256` indexed for deduplication; `ocr_status` in `NOT_APPLICABLE`, `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`, `SKIPPED_NO_ENGINE`).
+- **`document_extractions`**: Extracted text produced by `PDFBOX` or `TESSERACT` (`attachment_id` → `attachments(id) ON DELETE CASCADE`).
+
+---
+
+## 5. Full-Text Search (SQLite FTS5)
+
+A unified virtual table `search_index` powers instant `< 100 ms` local search across tasks, notes, and extracted document text:
+
+```sql
+CREATE VIRTUAL TABLE search_index USING fts5(
+    entity_type UNINDEXED,
+    entity_id UNINDEXED,
+    title,
+    body,
+    tags_text,
+    tokenize = 'unicode61 remove_diacritics 2'
+);
+```
+
+- **Synchronization:** Maintained transactionally by the `knowledge` module whenever a task, note, tag assignment, or document extraction is created, updated, or deleted (explicit service-layer upsert/delete within the same SQLite transaction to keep FTS5 logic testable and transparent, avoiding brittle recursive SQL triggers).
+- **Querying:** Supports prefix search (`term*`), phrase queries, and BM25 ranking (`bm25(search_index, 0.0, 0.0, 5.0, 1.0, 3.0)` weighting title and tags higher than body text).
+
+---
+
+## 6. Indexing Strategy
+
+Key secondary indexes defined in `V1__init_schema.sql`:
+- `idx_tasks_status_due` on `tasks(status, due_at)` — powers **Today** and **Upcoming** views.
+- `idx_tasks_project` on `tasks(project_id, sort_order)` — powers **Project** view.
+- `idx_reminders_pending` on `reminders(status, remind_at)` — powers the local reminder scheduler tick.
+- `idx_inbox_status` on `inbox_items(status, created_at)` — powers **Inbox** queue.
+- `idx_notes_project` on `notes(project_id, is_pinned, updated_at)` — powers **Notes** list.
+- `idx_attachments_sha256` on `attachments(sha256)` — powers content-addressed deduplication.
+- `idx_entity_tags_tag` on `entity_tags(tag_id, entity_type)` — powers tag filtering.
+
+---
+
+## 7. Flyway Migration Rules
+
+1. Migrations live in `apps/backend/src/main/resources/db/migration/` using `V<number>__<snake_case_description>.sql`.
+2. **Never edit an already-released migration file.** Always create a new versioned migration.
+3. Because SQLite has limited `ALTER TABLE` support, destructive column changes use the standard SQLite 12-step table-rebuild pattern inside a transaction with `PRAGMA foreign_keys = OFF` temporarily guarded by `PRAGMA foreign_key_check`.
+4. Before Flyway runs on startup, if pending migrations exist, the backend creates an automatic `PRE_MIGRATION` backup snapshot.
