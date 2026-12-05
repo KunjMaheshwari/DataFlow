@@ -42,12 +42,20 @@ public class LocalEnvironmentProbe {
         return dataDir;
     }
 
+    public Path getDatabasePath() {
+        return dataDir.resolve("db").resolve("dayflow.db");
+    }
+
     public long getDatabaseSizeBytes() {
-        return safeFileSize(dataDir.resolve("db").resolve("dayflow.db"));
+        return safeFileSize(getDatabasePath());
     }
 
     public long getVaultSizeBytes() {
         return safeDirectorySize(dataDir.resolve("vault"));
+    }
+
+    public long getBackupSizeBytes() {
+        return safeDirectorySize(dataDir.resolve("backups"));
     }
 
     public TesseractStatus detectTesseract() {

@@ -52,7 +52,7 @@ The Tauri desktop shell and Java 21 Spring Boot backend communicate exclusively 
 ## 4. Local Data & File System Security
 
 - **File Permissions:** On POSIX systems (macOS/Linux), `DAYFLOW_DATA_DIR`, `db/`, `vault/`, and `backups/` are created with `0700` directory permissions and `0600` file permissions so other local OS users cannot read workspace data.
-- **Content-Addressed Vault:** Uploaded files are never stored under user-supplied filenames. They are hashed (`SHA-256`) and stored at `vault/<first-2-hex>/<full-sha256>`. Original filenames are stored strictly as metadata in SQLite and sanitized on export/download.
+- **Content-Addressed Vault & Local Avatars:** Uploaded files are never stored under user-supplied filenames. Attachments are hashed (`SHA-256`) under `vault/<first-2-hex>/<full-sha256>`. Local profile avatars (`vault/avatars/avatar-<uuid>.<ext>`, `0600` permissions) are validated by PNG/JPEG/WebP magic bytes and capped at 2 MB with canonical path-traversal checks; emails and personal profile fields are never logged or transmitted externally.
 - **Zip Slip Protection:** During backup restore, every ZIP entry's resolved canonical path is verified to remain strictly inside the temporary extraction directory; symlinks and absolute paths are rejected.
 - **Encryption at Rest (Scope Note):** Full-disk encryption (FileVault on macOS, BitLocker on Windows, LUKS on Linux) is the primary OS-level defense for v1. Optional SQLCipher/encrypted-backup support is tracked as a post-v1 enhancement to avoid introducing complex native crypto key-management failure modes in v1.
 

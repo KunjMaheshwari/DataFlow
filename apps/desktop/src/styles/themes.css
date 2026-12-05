@@ -100,3 +100,76 @@
   --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border-default);
   --focus-ring: 0 0 0 2px var(--bg-elevated), 0 0 0 4px rgba(102, 128, 245, 0.55);
 }
+
+/* Curated Accent Color Palettes (Light & Dark AA-tuned) */
+[data-accent="emerald"] {
+  --accent: #0f766e;
+  --accent-hover: #0d635d;
+  --accent-soft: rgba(15, 118, 110, 0.11);
+  --accent-border: rgba(15, 118, 110, 0.28);
+}
+[data-theme="dark"][data-accent="emerald"] {
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-soft: rgba(45, 212, 191, 0.16);
+  --accent-border: rgba(45, 212, 191, 0.34);
+}
+
+[data-accent="violet"] {
+  --accent: #6d28d9;
+  --accent-hover: #5b21b6;
+  --accent-soft: rgba(109, 40, 217, 0.1);
+  --accent-border: rgba(109, 40, 217, 0.28);
+}
+[data-theme="dark"][data-accent="violet"] {
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
+  --accent-soft: rgba(167, 139, 250, 0.16);
+  --accent-border: rgba(167, 139, 250, 0.34);
+}
+
+[data-accent="amber"] {
+  --accent: #b45309;
+  --accent-hover: #92400e;
+  --accent-soft: rgba(180, 83, 9, 0.11);
+  --accent-border: rgba(180, 83, 9, 0.28);
+}
+[data-theme="dark"][data-accent="amber"] {
+  --accent: #fbbf24;
+  --accent-hover: #fcd34d;
+  --accent-soft: rgba(251, 191, 36, 0.16);
+  --accent-border: rgba(251, 191, 36, 0.34);
+}
+
+[data-accent="rose"] {
+  --accent: #be123c;
+  --accent-hover: #9f1239;
+  --accent-soft: rgba(190, 18, 60, 0.1);
+  --accent-border: rgba(190, 18, 60, 0.28);
+}
+[data-theme="dark"][data-accent="rose"] {
+  --accent: #fb7185;
+  --accent-hover: #fda4af;
+  --accent-soft: rgba(251, 113, 133, 0.16);
+  --accent-border: rgba(251, 113, 133, 0.34);
+}
+
+[data-accent="slate"] {
+  --accent: #334155;
+  --accent-hover: #1e293b;
+  --accent-soft: rgba(51, 65, 85, 0.11);
+  --accent-border: rgba(51, 65, 85, 0.28);
+}
+[data-theme="dark"][data-accent="slate"] {
+  --accent: #94a3b8;
+  --accent-hover: #cbd5e1;
+  --accent-soft: rgba(148, 163, 184, 0.16);
+  --accent-border: rgba(148, 163, 184, 0.34);
+}
+
+/* Compact Density Override */
+[data-density="compact"] {
+  --control-height-sm: 28px;
+  --control-height-md: 31px;
+  --header-height: 46px;
+}

@@ -1,43 +1,213 @@
-import { useState } from "react";
-import { RefreshCw, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Bell,
+  Clock,
+  Database,
+  Globe,
+  Info,
+  Palette,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Sliders,
+  User,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { RadioGroup, Select, Switch } from "@/components/ui/Controls";
 import { ConfirmDialog } from "@/components/ui/Overlay";
-import { Badge, Card, PageHeader, SectionHeader, Table, Tabs } from "@/components/ui/Surface";
-import { Skeleton, useToast } from "@/components/feedback/Feedback";
-import { useTheme, type ThemePreference } from "@/features/theme/ThemeProvider";
+import { Badge, Card, PageHeader, SectionHeader, Table } from "@/components/ui/Surface";
+import { ErrorState, LoadingState, useToast } from "@/components/feedback/Feedback";
 import { useBackendRuntime } from "@/features/runtime/BackendProvider";
+import { useSettings } from "@/features/settings/SettingsProvider";
+import { ProfileSection } from "@/features/settings/ProfileSection";
+import type {
+  AccentColor,
+  ApplicationSettings,
+  DensityMode,
+  SettingsCategory,
+} from "@/lib/api/client";
+
+type SettingsSectionId =
+  | "profile"
+  | "appearance"
+  | "general"
+  | "regional"
+  | "notifications"
+  | "productivity"
+  | "data"
+  | "about";
+
+const SECTIONS: Array<{ id: SettingsSectionId; label: string; icon: typeof User }> = [
+  { id: "profile", label: "Profile", icon: User },
+  { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "general", label: "General", icon: Sliders },
+  { id: "regional", label: "Regional", icon: Globe },
+  { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "productivity", label: "Productivity", icon: Clock },
+  { id: "data", label: "Data & Storage", icon: Database },
+  { id: "about", label: "About", icon: Info },
+];
+
+const ACCENT_OPTIONS: Array<{ value: AccentColor; label: string }> = [
+  { value: "cobalt", label: "Cobalt" },
+  { value: "emerald", label: "Emerald" },
+  { value: "violet", label: "Violet" },
+  { value: "amber", label: "Amber" },
+  { value: "rose", label: "Rose" },
+  { value: "slate", label: "Slate" },
+];
+
+const WEEKDAYS = [
+  { id: "mon", label: "Mon" },
+  { id: "tue", label: "Tue" },
+  { id: "wed", label: "Wed" },
+  { id: "thu", label: "Thu" },
+  { id: "fri", label: "Fri" },
+  { id: "sat", label: "Sat" },
+  { id: "sun", label: "Sun" },
+];
+
+const TIMEZONES = [
+  "UTC",
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "Europe/London",
+  "Europe/Berlin",
+  "Asia/Kolkata",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Australia/Sydney",
+];
+
+function formatBytes(bytes?: number): string {
+  if (bytes == null) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 export function SettingsView() {
-  const { preference, resolvedTheme, setPreference } = useTheme();
   const runtime = useBackendRuntime();
+  const { settings, loading, saving, error, refresh, updateCategory, resetSettings } =
+    useSettings();
   const { notify } = useToast();
 
-  const [activeTab, setActiveTab] = useState("general");
+  const [section, setSection] = useState<SettingsSectionId>("profile");
+  const [draft, setDraft] = useState<ApplicationSettings>(settings);
+  const [profileDirty, setProfileDirty] = useState(false);
+  const [pendingSection, setPendingSection] = useState<SettingsSectionId | null>(null);
   const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
-  const [compactDensity, setCompactDensity] = useState(false);
-  const [startPage, setStartPage] = useState("home");
+  const [resetTarget, setResetTarget] = useState<"all" | SettingsCategory | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraft(settings);
+    setSaveError(null);
+  }, [settings]);
+
+  const activeCategory: SettingsCategory | null =
+    section === "appearance" ||
+    section === "general" ||
+    section === "regional" ||
+    section === "notifications" ||
+    section === "productivity"
+      ? section
+      : null;
+
+  const isCategoryDirty =
+    activeCategory != null &&
+    JSON.stringify(draft[activeCategory]) !== JSON.stringify(settings[activeCategory]);
+
+  const hasUnsavedChanges = section === "profile" ? profileDirty : isCategoryDirty;
+
+  const handleSelectSection = (next: SettingsSectionId) => {
+    if (next === section) return;
+    if (hasUnsavedChanges) {
+      setPendingSection(next);
+      return;
+    }
+    setSaveError(null);
+    setSection(next);
+  };
+
+  const handleSaveCategory = async (category: SettingsCategory) => {
+    setSaveError(null);
+    try {
+      await updateCategory(category, draft[category]);
+      notify({
+        title: "Settings saved",
+        description: `Your ${category} preferences are persisted locally in SQLite.`,
+        tone: "success",
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to save settings.";
+      setSaveError(msg);
+      notify({ title: "Validation error", description: msg, tone: "error" });
+    }
+  };
+
+  const handleCancelCategory = () => {
+    setDraft(settings);
+    setSaveError(null);
+  };
+
+  const handleConfirmReset = async () => {
+    if (!resetTarget) return;
+    const cat = resetTarget === "all" ? undefined : resetTarget;
+    try {
+      await resetSettings(cat);
+      notify({
+        title: cat ? `Reset ${cat} settings` : "All settings reset",
+        description: "Defaults restored. Your local profile was preserved.",
+        tone: "info",
+      });
+    } catch (err) {
+      notify({
+        title: "Reset failed",
+        description: err instanceof Error ? err.message : "Could not reset settings.",
+        tone: "error",
+      });
+    }
+  };
+
+  const handleDirtyProfile = useCallback((d: boolean) => setProfileDirty(d), []);
 
   const diagnosticRows = [
     {
       id: "engine",
       component: "Local Backend Engine",
       status: runtime.health?.status === "UP" ? "Online" : "Unavailable",
-      detail: `v${runtime.health?.version ?? "0.1.0"} (Loopback-only)`,
+      detail: `v${runtime.health?.version ?? "0.1.0"} · Loopback-only`,
     },
     {
       id: "sqlite",
       component: "SQLite Database",
       status: "Ready",
-      detail: `Schema v${runtime.health?.dbSchemaVersion ?? "1"} · ${
-        runtime.diagnostics ? `${Math.round(runtime.diagnostics.dbSizeBytes / 1024)} KB` : "—"
-      }`,
+      detail: `Schema v${runtime.health?.dbSchemaVersion ?? "2"} · ${formatBytes(
+        runtime.diagnostics?.dbSizeBytes
+      )}`,
+    },
+    {
+      id: "vault",
+      component: "Local File Vault",
+      status: "Local",
+      detail: formatBytes(runtime.diagnostics?.vaultSizeBytes),
+    },
+    {
+      id: "backups",
+      component: "Local Backups",
+      status: "Local",
+      detail: formatBytes(runtime.diagnostics?.backupSizeBytes),
     },
     {
       id: "tesseract",
       component: "Tesseract OCR (Optional)",
       status: runtime.diagnostics?.tesseractAvailable ? "Installed" : "Not Installed",
-      detail: runtime.diagnostics?.tesseractVersion ?? "Degrades gracefully until Phase 10",
+      detail: runtime.diagnostics?.tesseractVersion ?? "Optional CLI (Phase 10)",
     },
     {
       id: "ollama",
@@ -47,211 +217,796 @@ export function SettingsView() {
     },
   ];
 
+  const renderCategoryFooter = (category: SettingsCategory) => (
+    <div className="pt-4 mt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+      <Button
+        variant="ghost"
+        size="sm"
+        leadingIcon={<RotateCcw size={13} />}
+        onClick={() => setResetTarget(category)}
+      >
+        Reset {category}
+      </Button>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!isCategoryDirty || saving}
+          onClick={handleCancelCategory}
+        >
+          Cancel
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={!isCategoryDirty || saving}
+          onClick={() => void handleSaveCategory(category)}
+        >
+          {saving ? "Saving..." : "Save Changes"}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        description="Appearance, local engine diagnostics, and desktop preferences."
-        badge={<Badge tone="success">Offline-First</Badge>}
+        description="Configure your local profile, appearance, regional formats, and workspace defaults."
+        badge={<Badge tone="success">SQLite Persistent</Badge>}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            leadingIcon={<RotateCcw size={13} />}
+            onClick={() => setResetTarget("all")}
+          >
+            Reset All Settings
+          </Button>
+        }
       />
 
-      <Tabs
-        activeId={activeTab}
-        onChange={setActiveTab}
-        items={[
-          { id: "general", label: "Appearance & General" },
-          { id: "engine", label: "Local Engine & Storage" },
-          { id: "components", label: "UI System Preview" },
-        ]}
-      />
+      {loading && !settings ? (
+        <LoadingState label="Loading local settings..." />
+      ) : error && !runtime.health ? (
+        <ErrorState title="Could not load settings" message={error} onRetry={() => void refresh()} />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          {/* Settings Internal Sidebar Navigation */}
+          <nav
+            aria-label="Settings sections"
+            className="md:col-span-3 flex md:flex-col gap-1 overflow-x-auto pb-1 md:pb-0"
+          >
+            {SECTIONS.map((item) => {
+              const Icon = item.icon;
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectSection(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-2.5 px-3 py-2 rounded-[var(--radius-md)] text-[13px] font-medium whitespace-nowrap text-left",
+                    "transition-colors duration-[var(--duration-fast)]",
+                    active
+                      ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                  )}
+                >
+                  <Icon
+                    size={15}
+                    className={active ? "text-[var(--accent)]" : "text-[var(--text-muted)]"}
+                  />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
-      {activeTab === "general" && (
-        <div className="space-y-5 max-w-2xl">
-          <section>
-            <SectionHeader title="Theme" meta={`Active: ${resolvedTheme}`} />
-            <Card padding="md">
-              <RadioGroup
-                name="Theme preference"
-                value={preference}
-                onChange={(val) => {
-                  setPreference(val as ThemePreference);
-                  notify({
-                    title: "Theme updated",
-                    description: `Appearance preference saved locally (${val}).`,
-                    tone: "success",
-                  });
-                }}
-                options={[
-                  {
-                    value: "system",
-                    label: "System Default",
-                    description: "Automatically follows your macOS / OS appearance.",
-                  },
-                  {
-                    value: "light",
-                    label: "Light",
-                    description: "Warm alabaster surfaces with crisp hairline borders.",
-                  },
-                  {
-                    value: "dark",
-                    label: "Dark",
-                    description: "Deep carbon-zinc surfaces tuned for low-light focus.",
-                  },
-                ]}
-              />
-            </Card>
-          </section>
+          {/* Active Settings Content Pane */}
+          <div className="md:col-span-9 min-w-0 space-y-4">
+            {saveError && (
+              <div
+                role="alert"
+                className="px-3.5 py-2.5 rounded-[var(--radius-md)] border border-[var(--status-error)]/30 bg-[var(--status-error-soft)] text-xs text-[var(--status-error)]"
+              >
+                {saveError}
+              </div>
+            )}
 
-          <section>
-            <SectionHeader title="Workspace Preferences (Preview)" />
-            <Card padding="md" className="space-y-4">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-[13px] font-medium text-[var(--text-primary)]">
-                    Default Landing View
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Choose which screen opens when launching DayFlow Zero.
-                  </p>
+            {section === "profile" && <ProfileSection onDirtyChange={handleDirtyProfile} />}
+
+            {section === "appearance" && (
+              <Card padding="md" className="max-w-2xl space-y-5">
+                <SectionHeader title="Appearance" meta="Persisted in SQLite across restarts" />
+
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-[var(--text-secondary)]">
+                    Theme
+                  </span>
+                  <RadioGroup
+                    name="Theme preference"
+                    value={draft.appearance.theme}
+                    onChange={(val) =>
+                      setDraft((d) => ({
+                        ...d,
+                        appearance: {
+                          ...d.appearance,
+                          theme: val as ApplicationSettings["appearance"]["theme"],
+                        },
+                      }))
+                    }
+                    options={[
+                      { value: "system", label: "System Default", description: "Follows your OS theme." },
+                      { value: "light", label: "Light", description: "Warm alabaster desktop surfaces." },
+                      { value: "dark", label: "Dark", description: "Deep carbon-zinc low-light surfaces." },
+                    ]}
+                  />
                 </div>
-                <div className="w-[180px] shrink-0">
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="appearance-accent"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Accent Color
+                    </label>
+                    <Select
+                      id="appearance-accent"
+                      value={draft.appearance.accentColor}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          appearance: { ...d.appearance, accentColor: e.target.value as AccentColor },
+                        }))
+                      }
+                      options={ACCENT_OPTIONS}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="appearance-density"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Interface Density
+                    </label>
+                    <Select
+                      id="appearance-density"
+                      value={draft.appearance.density}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          appearance: { ...d.appearance, density: e.target.value as DensityMode },
+                        }))
+                      }
+                      options={[
+                        { value: "comfortable", label: "Comfortable" },
+                        { value: "compact", label: "Compact" },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 pt-2 border-t border-[var(--border-subtle)]">
+                  <div>
+                    <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                      Start with Collapsed Sidebar
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Keeps navigation compact on launch.
+                    </p>
+                  </div>
+                  <Switch
+                    id="appearance-sidebar"
+                    checked={draft.appearance.sidebarCollapsed}
+                    onChange={(checked) =>
+                      setDraft((d) => ({
+                        ...d,
+                        appearance: { ...d.appearance, sidebarCollapsed: checked },
+                      }))
+                    }
+                  />
+                </div>
+
+                {renderCategoryFooter("appearance")}
+              </Card>
+            )}
+
+            {section === "general" && (
+              <Card padding="md" className="max-w-2xl space-y-4">
+                <SectionHeader title="General Preferences" />
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="general-landing"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Default Landing Page
+                  </label>
                   <Select
-                    aria-label="Default landing view"
-                    value={startPage}
-                    onChange={(e) => setStartPage(e.target.value)}
+                    id="general-landing"
+                    value={draft.general.defaultLandingPage}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        general: {
+                          ...d.general,
+                          defaultLandingPage: e.target
+                            .value as ApplicationSettings["general"]["defaultLandingPage"],
+                        },
+                      }))
+                    }
                     options={[
                       { value: "home", label: "Home Dashboard" },
                       { value: "inbox", label: "Inbox" },
                       { value: "tasks", label: "Tasks" },
+                      { value: "commitments", label: "Commitments" },
+                      { value: "calendar", label: "Calendar" },
+                      { value: "planner", label: "Planner" },
                     ]}
                   />
                 </div>
-              </div>
 
-              <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-[13px] font-medium text-[var(--text-primary)]">
-                    Compact List Density
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Increases visible items per screen in task and schedule lists.
-                  </p>
+                <div className="flex items-center justify-between gap-4 pt-3 border-t border-[var(--border-subtle)]">
+                  <div>
+                    <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                      Confirm Before Deleting Data
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Require explicit confirmation before permanently deleting items.
+                    </p>
+                  </div>
+                  <Switch
+                    id="general-confirm-delete"
+                    checked={draft.general.confirmBeforeDelete}
+                    onChange={(checked) =>
+                      setDraft((d) => ({
+                        ...d,
+                        general: { ...d.general, confirmBeforeDelete: checked },
+                      }))
+                    }
+                  />
                 </div>
-                <Switch
-                  checked={compactDensity}
-                  onChange={setCompactDensity}
-                  id="compact-density-switch"
+
+                <div className="flex items-center justify-between gap-4 pt-3 border-t border-[var(--border-subtle)]">
+                  <div>
+                    <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                      Show Onboarding Hints
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Display helpful local-first workflow tips for new sections.
+                    </p>
+                  </div>
+                  <Switch
+                    id="general-onboarding"
+                    checked={draft.general.showOnboarding}
+                    onChange={(checked) =>
+                      setDraft((d) => ({
+                        ...d,
+                        general: { ...d.general, showOnboarding: checked },
+                      }))
+                    }
+                  />
+                </div>
+
+                <p className="text-[11px] text-[var(--text-muted)] pt-2">
+                  OS launch-at-startup and system tray minimize controls will be enabled once native tray integration lands in Phase 6.
+                </p>
+
+                {renderCategoryFooter("general")}
+              </Card>
+            )}
+
+            {section === "regional" && (
+              <Card padding="md" className="max-w-2xl space-y-4">
+                <SectionHeader
+                  title="Regional Preferences"
+                  meta="Timestamps remain stored in UTC; converted locally for display"
                 />
-              </div>
-            </Card>
-          </section>
-        </div>
-      )}
 
-      {activeTab === "engine" && (
-        <div className="space-y-5">
-          <section>
-            <SectionHeader
-              title="Local Runtime Diagnostics"
-              meta="Live data from supervised Java 21 backend"
-              action={
-                <Button
-                  variant="outline"
-                  size="xs"
-                  leadingIcon={<RefreshCw size={12} />}
-                  onClick={() => setConfirmRestartOpen(true)}
-                >
-                  Restart Engine
-                </Button>
-              }
-            />
-            <Table
-              rows={diagnosticRows}
-              rowKey={(r) => r.id}
-              columns={[
-                {
-                  key: "component",
-                  header: "Component",
-                  render: (r) => <span className="font-medium">{r.component}</span>,
-                },
-                {
-                  key: "status",
-                  header: "Status",
-                  render: (r) => (
-                    <Badge
-                      tone={
-                        r.status === "Online" || r.status === "Ready" || r.status === "Installed"
-                          ? "success"
-                          : "neutral"
-                      }
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="regional-timezone"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
                     >
-                      {r.status}
-                    </Badge>
-                  ),
-                },
-                {
-                  key: "detail",
-                  header: "Details",
-                  render: (r) => (
-                    <span className="text-xs font-mono text-[var(--text-secondary)]">
-                      {r.detail}
-                    </span>
-                  ),
-                },
-              ]}
-            />
-          </section>
+                      Timezone (IANA)
+                    </label>
+                    <Select
+                      id="regional-timezone"
+                      value={draft.regional.timezone}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          regional: { ...d.regional, timezone: e.target.value },
+                        }))
+                      }
+                      options={(TIMEZONES.includes(draft.regional.timezone)
+                        ? TIMEZONES
+                        : [draft.regional.timezone, ...TIMEZONES]
+                      ).map((tz) => ({ value: tz, label: tz }))}
+                    />
+                  </div>
 
-          {runtime.diagnostics && (
-            <Card padding="md" className="flex items-start gap-3">
-              <ShieldCheck size={16} className="text-[var(--status-success)] mt-0.5 shrink-0" />
-              <div className="space-y-1 min-w-0">
-                <p className="text-[13px] font-medium text-[var(--text-primary)]">
-                  Local Data Directory (100% Owned by You)
-                </p>
-                <p className="text-xs font-mono text-[var(--text-secondary)] break-all">
-                  {runtime.diagnostics.dataDir}
-                </p>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="regional-date-format"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Date Format
+                    </label>
+                    <Select
+                      id="regional-date-format"
+                      value={draft.regional.dateFormat}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          regional: {
+                            ...d.regional,
+                            dateFormat: e.target
+                              .value as ApplicationSettings["regional"]["dateFormat"],
+                          },
+                        }))
+                      }
+                      options={[
+                        { value: "MMM D, YYYY", label: "Dec 5, 2026 (MMM D, YYYY)" },
+                        { value: "YYYY-MM-DD", label: "2026-12-05 (YYYY-MM-DD)" },
+                        { value: "MM/DD/YYYY", label: "12/05/2026 (MM/DD/YYYY)" },
+                        { value: "DD/MM/YYYY", label: "05/12/2026 (DD/MM/YYYY)" },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="regional-time-format"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Time Format
+                    </label>
+                    <Select
+                      id="regional-time-format"
+                      value={draft.regional.timeFormat}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          regional: {
+                            ...d.regional,
+                            timeFormat: e.target.value as "12h" | "24h",
+                          },
+                        }))
+                      }
+                      options={[
+                        { value: "12h", label: "12-hour (2:30 PM)" },
+                        { value: "24h", label: "24-hour (14:30)" },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="regional-first-day"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      First Day of Week
+                    </label>
+                    <Select
+                      id="regional-first-day"
+                      value={draft.regional.firstDayOfWeek}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          regional: {
+                            ...d.regional,
+                            firstDayOfWeek: e.target
+                              .value as ApplicationSettings["regional"]["firstDayOfWeek"],
+                          },
+                        }))
+                      }
+                      options={[
+                        { value: "monday", label: "Monday" },
+                        { value: "sunday", label: "Sunday" },
+                        { value: "saturday", label: "Saturday" },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                {renderCategoryFooter("regional")}
+              </Card>
+            )}
+
+            {section === "notifications" && (
+              <Card padding="md" className="max-w-2xl space-y-4">
+                <SectionHeader
+                  title="Notification Preferences"
+                  meta="Configuration only — native reminder delivery arrives in Phase 6/7"
+                />
+
+                {[
+                  {
+                    id: "notif-enabled",
+                    key: "enabled" as const,
+                    label: "Enable Desktop Notifications",
+                    desc: "Master switch for local desktop alerts.",
+                  },
+                  {
+                    id: "notif-sound",
+                    key: "soundEnabled" as const,
+                    label: "Notification Sound",
+                    desc: "Play a subtle OS chime when reminders trigger.",
+                  },
+                  {
+                    id: "notif-reminders",
+                    key: "reminderNotifications" as const,
+                    label: "Task Reminder Alerts",
+                    desc: "Notify when task reminders become due.",
+                  },
+                  {
+                    id: "notif-commitments",
+                    key: "upcomingCommitmentNotifications" as const,
+                    label: "Upcoming Commitment Alerts",
+                    desc: "Notify ahead of scheduled commitments.",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-4 py-1.5 border-b last:border-b-0 border-[var(--border-subtle)]"
+                  >
+                    <div>
+                      <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                        {item.label}
+                      </p>
+                      <p className="text-xs text-[var(--text-muted)]">{item.desc}</p>
+                    </div>
+                    <Switch
+                      id={item.id}
+                      checked={draft.notifications[item.key]}
+                      onChange={(checked) =>
+                        setDraft((d) => ({
+                          ...d,
+                          notifications: { ...d.notifications, [item.key]: checked },
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+
+                <div className="space-y-1.5 max-w-xs">
+                  <label
+                    htmlFor="notif-lead-time"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Default Reminder Lead Time (minutes, 0–1440)
+                  </label>
+                  <Input
+                    id="notif-lead-time"
+                    type="number"
+                    min={0}
+                    max={1440}
+                    value={draft.notifications.defaultReminderLeadMinutes}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        notifications: {
+                          ...d.notifications,
+                          defaultReminderLeadMinutes: Number(e.target.value),
+                        },
+                      }))
+                    }
+                  />
+                </div>
+
+                {renderCategoryFooter("notifications")}
+              </Card>
+            )}
+
+            {section === "productivity" && (
+              <Card padding="md" className="max-w-2xl space-y-4">
+                <SectionHeader
+                  title="Productivity Defaults"
+                  meta="Consumed by upcoming Tasks and Planner modules"
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="prod-task-duration"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Default Task Duration (min, 5–480)
+                    </label>
+                    <Input
+                      id="prod-task-duration"
+                      type="number"
+                      min={5}
+                      max={480}
+                      value={draft.productivity.defaultTaskDurationMinutes}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          productivity: {
+                            ...d.productivity,
+                            defaultTaskDurationMinutes: Number(e.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="prod-planning-duration"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Daily Planning Duration (min, 5–120)
+                    </label>
+                    <Input
+                      id="prod-planning-duration"
+                      type="number"
+                      min={5}
+                      max={120}
+                      value={draft.productivity.dailyPlanningDurationMinutes}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          productivity: {
+                            ...d.productivity,
+                            dailyPlanningDurationMinutes: Number(e.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="prod-start-time"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Working Start Time
+                    </label>
+                    <Input
+                      id="prod-start-time"
+                      type="time"
+                      value={draft.productivity.workingStartTime}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          productivity: { ...d.productivity, workingStartTime: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="prod-end-time"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Working End Time
+                    </label>
+                    <Input
+                      id="prod-end-time"
+                      type="time"
+                      value={draft.productivity.workingEndTime}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          productivity: { ...d.productivity, workingEndTime: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-[var(--text-secondary)]">
+                    Working Days
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {WEEKDAYS.map((day) => {
+                      const active = draft.productivity.workingDays.includes(day.id);
+                      return (
+                        <button
+                          key={day.id}
+                          type="button"
+                          onClick={() =>
+                            setDraft((d) => {
+                              const current = d.productivity.workingDays;
+                              const next = active
+                                ? current.filter((x) => x !== day.id)
+                                : [...current, day.id];
+                              return {
+                                ...d,
+                                productivity: { ...d.productivity, workingDays: next },
+                              };
+                            })
+                          }
+                          className={cn(
+                            "px-3 py-1 text-xs font-medium rounded-[var(--radius-md)] border transition-colors",
+                            active
+                              ? "bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]"
+                              : "bg-[var(--bg-elevated)] border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                          )}
+                        >
+                          {day.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 max-w-xs">
+                  <label
+                    htmlFor="prod-priority"
+                    className="block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Default Task Priority
+                  </label>
+                  <Select
+                    id="prod-priority"
+                    value={draft.productivity.defaultTaskPriority}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        productivity: {
+                          ...d.productivity,
+                          defaultTaskPriority: e.target
+                            .value as ApplicationSettings["productivity"]["defaultTaskPriority"],
+                        },
+                      }))
+                    }
+                    options={[
+                      { value: "low", label: "Low" },
+                      { value: "medium", label: "Medium" },
+                      { value: "high", label: "High" },
+                      { value: "urgent", label: "Urgent" },
+                    ]}
+                  />
+                </div>
+
+                {renderCategoryFooter("productivity")}
+              </Card>
+            )}
+
+            {section === "data" && (
+              <div className="space-y-4">
+                <SectionHeader
+                  title="Data & Storage Diagnostics"
+                  meta="Live metrics from your local SQLite engine"
+                  action={
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      leadingIcon={<RefreshCw size={12} />}
+                      onClick={() => setConfirmRestartOpen(true)}
+                    >
+                      Restart Engine
+                    </Button>
+                  }
+                />
+                <Table
+                  rows={diagnosticRows}
+                  rowKey={(r) => r.id}
+                  columns={[
+                    {
+                      key: "component",
+                      header: "Component",
+                      render: (r) => <span className="font-medium">{r.component}</span>,
+                    },
+                    {
+                      key: "status",
+                      header: "Status",
+                      render: (r) => (
+                        <Badge
+                          tone={
+                            r.status === "Online" || r.status === "Ready" || r.status === "Installed"
+                              ? "success"
+                              : "neutral"
+                          }
+                        >
+                          {r.status}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      key: "detail",
+                      header: "Details",
+                      render: (r) => (
+                        <span className="text-xs font-mono text-[var(--text-secondary)]">
+                          {r.detail}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+                {runtime.diagnostics && (
+                  <Card padding="md" className="space-y-2">
+                    <div className="flex items-start gap-2.5">
+                      <ShieldCheck
+                        size={16}
+                        className="text-[var(--status-success)] mt-0.5 shrink-0"
+                      />
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                          Local Data Directory
+                        </p>
+                        <p className="text-xs font-mono text-[var(--text-secondary)] break-all">
+                          {runtime.diagnostics.dataDir}
+                        </p>
+                        {runtime.diagnostics.dbPath && (
+                          <p className="text-[11px] font-mono text-[var(--text-muted)] break-all">
+                            Database: {runtime.diagnostics.dbPath}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+                )}
               </div>
-            </Card>
-          )}
+            )}
+
+            {section === "about" && (
+              <Card padding="md" className="max-w-2xl space-y-3">
+                <SectionHeader title="About DayFlow Zero" />
+                <p className="text-[13px] text-[var(--text-primary)] font-medium">
+                  Your life, organized. Your data, yours. Forever free.
+                </p>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  DayFlow Zero is an open-source (Apache-2.0), local-first, offline-first personal
+                  productivity desktop application built with Tauri 2, React, TypeScript, Java 21,
+                  Spring Boot, and SQLite. Zero accounts, zero telemetry, and zero mandatory cloud
+                  services.
+                </p>
+                <div className="pt-2 flex flex-wrap gap-2">
+                  <Badge tone="neutral">App v{runtime.health?.version ?? "0.1.0"}</Badge>
+                  <Badge tone="neutral">Schema v{runtime.health?.dbSchemaVersion ?? "2"}</Badge>
+                  <Badge tone="success">Apache-2.0 Open Source</Badge>
+                </div>
+              </Card>
+            )}
+          </div>
         </div>
       )}
 
-      {activeTab === "components" && (
-        <div className="space-y-4 max-w-2xl">
-          <SectionHeader title="Skeleton & Notification Primitives" />
-          <Card padding="md" className="space-y-4">
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-1/3" />
-              <Skeleton className="h-3 w-2/3" />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() =>
-                  notify({
-                    title: "Toast notification verified",
-                    description: "Design tokens and transitions are active.",
-                    tone: "success",
-                  })
-                }
-              >
-                Trigger Toast
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setConfirmRestartOpen(true)}
-              >
-                Preview Confirm Dialog
-              </Button>
-            </div>
-          </Card>
-        </div>
-      )}
+      {/* Unsaved Changes Guard */}
+      <ConfirmDialog
+        open={pendingSection !== null}
+        onClose={() => setPendingSection(null)}
+        onConfirm={() => {
+          if (pendingSection) {
+            setDraft(settings);
+            setProfileDirty(false);
+            setSaveError(null);
+            setSection(pendingSection);
+          }
+        }}
+        title="Discard unsaved changes?"
+        description="You have unsaved changes in this section. Switching sections will discard them."
+        confirmLabel="Discard Changes"
+        danger
+      />
 
+      {/* Reset Settings Confirmation */}
+      <ConfirmDialog
+        open={resetTarget !== null}
+        onClose={() => setResetTarget(null)}
+        onConfirm={() => void handleConfirmReset()}
+        title={
+          resetTarget === "all"
+            ? "Reset all application settings?"
+            : `Reset ${resetTarget} settings?`
+        }
+        description="Selected preferences will return to their default values. Your local profile and data will NOT be deleted."
+        confirmLabel="Reset Settings"
+        danger
+      />
+
+      {/* Restart Local Engine Confirmation */}
       <ConfirmDialog
         open={confirmRestartOpen}
         onClose={() => setConfirmRestartOpen(false)}

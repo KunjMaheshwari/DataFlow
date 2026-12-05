@@ -29,6 +29,7 @@ class ModuleBoundaryArchTest {
             .should().dependOnClassesThat().resideInAnyPackage(
                     "..security..",
                     "..system..",
+                    "..profile..",
                     "..capture..",
                     "..commitments..",
                     "..knowledge..",
@@ -42,6 +43,7 @@ class ModuleBoundaryArchTest {
             .that().resideInAPackage("..security..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "..system..",
+                    "..profile..",
                     "..capture..",
                     "..commitments..",
                     "..knowledge..",
@@ -70,4 +72,9 @@ class ModuleBoundaryArchTest {
     static final ArchRule infrastructureMustNotBeAccessedAcrossModules = noClasses()
             .that().resideOutsideOfPackage("..system..")
             .should().dependOnClassesThat().resideInAPackage("..system.infrastructure..");
+
+    @ArchTest
+    static final ArchRule profileInfrastructureMustNotBeAccessedAcrossModules = noClasses()
+            .that().resideOutsideOfPackage("..profile..")
+            .should().dependOnClassesThat().resideInAPackage("..profile.infrastructure..");
 }

@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
+import { useSettings } from "@/features/settings/SettingsProvider";
 import type { NavRouteId } from "@/features/navigation/navConfig";
 
 const SIDEBAR_STORAGE_KEY = "dayflow.sidebar.collapsed";
@@ -20,6 +21,7 @@ export function AppShell({
   onOpenQuickCapture,
   children,
 }: AppShellProps) {
+  const { settings, updateCategory } = useSettings();
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
@@ -28,17 +30,29 @@ export function AppShell({
     }
   });
 
-  const toggleCollapse = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore
-      }
-      return next;
-    });
-  };
+  // Sync sidebar state when hydrated from SQLite backend
+  useEffect(() => {
+    setCollapsed(settings.appearance.sidebarCollapsed);
+    try {
+      window.localStorage.setItem(
+        SIDEBAR_STORAGE_KEY,
+        String(settings.appearance.sidebarCollapsed)
+      );
+    } catch {
+      // Ignore
+    }
+  }, [settings.appearance.sidebarCollapsed]);
+
+  const toggleCollapse = useCallback(() => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore
+    }
+    void updateCategory("appearance", { sidebarCollapsed: next }).catch(() => {});
+  }, [collapsed, updateCategory]);
 
   // Global keyboard shortcuts: Cmd/Ctrl+K (Search), Cmd/Ctrl+J (Quick Capture), Cmd/Ctrl+\ (Sidebar)
   useEffect(() => {
@@ -59,7 +73,7 @@ export function AppShell({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onOpenQuickCapture, onOpenSearch]);
+  }, [onOpenQuickCapture, onOpenSearch, toggleCollapse]);
 
   return (
     <div className="h-screen w-screen overflow-hidden flex bg-[var(--bg-primary)] text-[var(--text-primary)]">

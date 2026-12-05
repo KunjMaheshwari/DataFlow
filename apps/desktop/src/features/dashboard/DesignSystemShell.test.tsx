@@ -78,8 +78,8 @@ describe("Phase 2 Design System & Desktop Application UI", () => {
     expect(screen.getByText(/Documents module is planned for Phase 9–10/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /^Settings$/i }));
-    expect(screen.getByText("Appearance & General")).toBeTruthy();
-    expect(screen.getByText("Local Engine & Storage")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Profile$/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Data & Storage$/i })).toBeTruthy();
   });
 
   it("collapses and expands the sidebar and persists preference", async () => {
@@ -109,9 +109,13 @@ describe("Phase 2 Design System & Desktop Application UI", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: /^Settings$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Appearance$/i }));
     fireEvent.click(screen.getByRole("radio", { name: /Dark/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
 
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    await waitFor(() => {
+      expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    });
     expect(window.localStorage.getItem("dayflow.theme.preference")).toBe("dark");
 
     unmount();

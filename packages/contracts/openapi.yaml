@@ -139,6 +139,191 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/v1/profile:
+    get:
+      operationId: getLocalProfile
+      tags: [profile]
+      summary: Retrieve (or auto-create) the singleton local workspace profile
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      responses:
+        "200":
+          description: Local profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalProfileResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      operationId: patchLocalProfile
+      tags: [profile]
+      summary: Update local personal profile fields
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                email:
+                  type: string
+                  nullable: true
+                  maxLength: 254
+                preferredLanguage:
+                  type: string
+                  enum: [en, es, fr, de, ja, hi]
+                timezone:
+                  type: string
+      responses:
+        "200":
+          description: Updated local profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalProfileResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/profile/avatar:
+    get:
+      operationId: getProfileAvatar
+      tags: [profile]
+      summary: Stream the local profile avatar image from vault
+      responses:
+        "200":
+          description: Raw image bytes (PNG, JPEG, or WebP)
+        "404":
+          description: No avatar configured
+    post:
+      operationId: uploadProfileAvatar
+      tags: [profile]
+      summary: Upload a local PNG, JPEG, or WebP avatar (max 2 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Updated local profile with avatar metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalProfileResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      operationId: deleteProfileAvatar
+      tags: [profile]
+      summary: Remove the local profile avatar file and clear profile metadata
+      responses:
+        "200":
+          description: Updated local profile without avatar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalProfileResponse"
+
+  /api/v1/settings:
+    get:
+      operationId: getStructuredSettings
+      tags: [settings]
+      summary: Retrieve all structured application settings categories
+      responses:
+        "200":
+          description: Full ApplicationSettings object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/settings/{category}:
+    get:
+      operationId: getSettingsCategory
+      tags: [settings]
+      summary: Retrieve a specific application settings category
+      parameters:
+        - name: category
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [appearance, regional, general, notifications, productivity]
+      responses:
+        "200":
+          description: Category settings payload
+        "400":
+          $ref: "#/components/responses/ValidationError"
+    patch:
+      operationId: patchSettingsCategory
+      tags: [settings]
+      summary: Validate and persist partial updates to a settings category
+      parameters:
+        - name: category
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [appearance, regional, general, notifications, productivity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Updated category settings payload
+        "400":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/settings/reset:
+    post:
+      operationId: resetSettings
+      tags: [settings]
+      summary: Reset a single settings category or all settings to defaults (preserves local_profile)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                category:
+                  type: string
+                  nullable: true
+                  enum: [appearance, regional, general, notifications, productivity]
+      responses:
+        "200":
+          description: Reset scope and restored ApplicationSettings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resetScope, settings]
+                properties:
+                  resetScope:
+                    type: string
+                  settings:
+                    $ref: "#/components/schemas/ApplicationSettings"
+
 components:
   securitySchemes:
     SessionTokenAuth:
@@ -297,13 +482,17 @@ components:
 
     DiagnosticsResponse:
       type: object
-      required: [dataDir, dbSizeBytes, vaultSizeBytes, tesseractAvailable, ollamaEnabled, ollamaReachable]
+      required: [dataDir, dbPath, dbSizeBytes, vaultSizeBytes, backupSizeBytes, tesseractAvailable, ollamaEnabled, ollamaReachable]
       properties:
         dataDir:
+          type: string
+        dbPath:
           type: string
         dbSizeBytes:
           type: integer
         vaultSizeBytes:
+          type: integer
+        backupSizeBytes:
           type: integer
         tesseractAvailable:
           type: boolean
@@ -314,6 +503,50 @@ components:
           type: boolean
         ollamaReachable:
           type: boolean
+
+    LocalProfileResponse:
+      type: object
+      required: [id, displayName, hasAvatar, preferredLanguage, timezone, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+          nullable: true
+        hasAvatar:
+          type: boolean
+        avatarMimeType:
+          type: string
+          nullable: true
+        preferredLanguage:
+          type: string
+        timezone:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ApplicationSettings:
+      type: object
+      required: [schemaVersion, appearance, regional, general, notifications, productivity]
+      properties:
+        schemaVersion:
+          type: integer
+        appearance:
+          type: object
+        regional:
+          type: object
+        general:
+          type: object
+        notifications:
+          type: object
+        productivity:
+          type: object
 
     SettingsResponse:
       type: object

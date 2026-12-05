@@ -25,6 +25,7 @@ export interface BackendRuntimeState {
   phase: RuntimePhase;
   health: HealthResponse | null;
   diagnostics: DiagnosticsResponse | null;
+  apiClient: SystemApiClient | null;
   restartAttempt: number;
   errorMessage: string | null;
   restart: () => Promise<void>;
@@ -48,6 +49,7 @@ export function BackendProvider({
   const [phase, setPhase] = useState<RuntimePhase>("starting");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsResponse | null>(null);
+  const [apiClient, setApiClient] = useState<SystemApiClient | null>(null);
   const [restartAttempt, setRestartAttempt] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const mountedRef = useRef(true);
@@ -74,6 +76,7 @@ export function BackendProvider({
         }
         setHealth(healthRes);
         setDiagnostics(diagRes);
+        setApiClient(client);
         setErrorMessage(null);
         setRestartAttempt(info.restartCount);
         setPhase("ready");
@@ -203,7 +206,7 @@ export function BackendProvider({
 
   return (
     <BackendRuntimeContext.Provider
-      value={{ phase, health, diagnostics, restartAttempt, errorMessage, restart }}
+      value={{ phase, health, diagnostics, apiClient, restartAttempt, errorMessage, restart }}
     >
       {children}
     </BackendRuntimeContext.Provider>

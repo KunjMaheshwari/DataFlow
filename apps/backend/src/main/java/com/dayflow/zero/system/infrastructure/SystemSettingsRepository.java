@@ -39,6 +39,18 @@ public class SystemSettingsRepository {
                 .update();
     }
 
+    public void deleteByKey(SettingKey key) {
+        jdbcClient.sql("DELETE FROM app_settings WHERE key = :key")
+                .param("key", key.value())
+                .update();
+    }
+
+    public void deleteByPrefix(String prefix) {
+        jdbcClient.sql("DELETE FROM app_settings WHERE key LIKE :prefix")
+                .param("prefix", prefix + "%")
+                .update();
+    }
+
     public String findCurrentSchemaVersion() {
         return jdbcClient.sql("""
                 SELECT version FROM flyway_schema_history

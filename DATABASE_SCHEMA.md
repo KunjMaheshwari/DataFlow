@@ -185,8 +185,9 @@ erDiagram
 
 ## 4. Table Definitions & Relationships
 
-### 4.1 System & Operations Tables
-- **`app_settings`**: Key-value store for user preferences (`key TEXT PRIMARY KEY`, `value_json TEXT NOT NULL`, `updated_at TEXT NOT NULL`).
+### 4.1 System, Profile & Operations Tables
+- **`local_profile`** *(V2__local_profile.sql)*: Singleton local personal profile (`id`, `singleton_guard UNIQUE CHECK (=1)`, `display_name`, optional `email`, `avatar_filename`, `avatar_mime_type`, `preferred_language`, `timezone`, `created_at`, `updated_at`). Never multi-user authentication.
+- **`app_settings`**: Key-value store for user preferences (`key TEXT PRIMARY KEY`, `value_json TEXT NOT NULL`, `updated_at TEXT NOT NULL`), storing structured categories under `settings.{appearance,regional,general,notifications,productivity}`.
 - **`backup_history`**: Audit log of local backups (`id`, `file_path`, `byte_size`, `sha256`, `trigger_type` [`MANUAL`, `SCHEDULED`, `PRE_MIGRATION`, `PRE_RESTORE`], `status` [`SUCCESS`, `FAILED`], `error_message`, `created_at`).
 - **`ai_jobs`**: Optional local Ollama job log (`id`, `job_type`, `entity_type`, `entity_id`, `model_name`, `status`, `result_json`, `error_message`, `created_at`, `completed_at`).
 

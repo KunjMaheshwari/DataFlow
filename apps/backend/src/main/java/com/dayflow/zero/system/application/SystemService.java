@@ -28,8 +28,10 @@ public class SystemService {
 
     public record DiagnosticsReport(
             String dataDir,
+            String dbPath,
             long dbSizeBytes,
             long vaultSizeBytes,
+            long backupSizeBytes,
             boolean tesseractAvailable,
             String tesseractVersion,
             boolean ollamaEnabled,
@@ -76,8 +78,10 @@ public class SystemService {
 
         return new DiagnosticsReport(
                 environmentProbe.getDataDir().toString(),
+                environmentProbe.getDatabasePath().toString(),
                 environmentProbe.getDatabaseSizeBytes(),
                 environmentProbe.getVaultSizeBytes(),
+                environmentProbe.getBackupSizeBytes(),
                 tesseract.available(),
                 tesseract.version(),
                 aiEnabled,

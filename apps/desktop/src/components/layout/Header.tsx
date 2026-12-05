@@ -12,6 +12,7 @@ import { Button, IconButton } from "@/components/ui/Button";
 import { DropdownMenu, Tooltip } from "@/components/ui/Overlay";
 import { getDestination, type NavRouteId } from "@/features/navigation/navConfig";
 import { useTheme } from "@/features/theme/ThemeProvider";
+import { useSettings } from "@/features/settings/SettingsProvider";
 import { useToast } from "@/components/feedback/Feedback";
 
 interface HeaderProps {
@@ -29,7 +30,19 @@ export function Header({
 }: HeaderProps) {
   const destination = getDestination(activeRoute);
   const { preference, resolvedTheme, setPreference } = useTheme();
+  const { updateCategory } = useSettings();
   const { notify } = useToast();
+
+  const selectTheme = (next: "light" | "dark" | "system") => {
+    setPreference(next);
+    void updateCategory("appearance", { theme: next }).catch(() => {
+      notify({
+        title: "Could not save theme",
+        description: "Reverted because the local backend could not persist the change.",
+        tone: "error",
+      });
+    });
+  };
 
   const themeIcon =
     preference === "system" ? (
@@ -119,19 +132,19 @@ export function Header({
               id: "light",
               label: preference === "light" ? "Light (Active)" : "Light",
               icon: <Sun size={14} />,
-              onSelect: () => setPreference("light"),
+              onSelect: () => selectTheme("light"),
             },
             {
               id: "dark",
               label: preference === "dark" ? "Dark (Active)" : "Dark",
               icon: <Moon size={14} />,
-              onSelect: () => setPreference("dark"),
+              onSelect: () => selectTheme("dark"),
             },
             {
               id: "system",
               label: preference === "system" ? "System (Active)" : "System",
               icon: <Monitor size={14} />,
-              onSelect: () => setPreference("system"),
+              onSelect: () => selectTheme("system"),
             },
           ]}
         />

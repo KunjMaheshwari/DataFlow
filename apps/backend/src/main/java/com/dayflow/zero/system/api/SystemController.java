@@ -27,8 +27,10 @@ public class SystemController {
 
     public record DiagnosticsResponse(
             String dataDir,
+            String dbPath,
             long dbSizeBytes,
             long vaultSizeBytes,
+            long backupSizeBytes,
             boolean tesseractAvailable,
             String tesseractVersion,
             boolean ollamaEnabled,
@@ -56,8 +58,10 @@ public class SystemController {
         SystemService.DiagnosticsReport d = systemService.getDiagnostics();
         return new DiagnosticsResponse(
                 d.dataDir(),
+                d.dbPath(),
                 d.dbSizeBytes(),
                 d.vaultSizeBytes(),
+                d.backupSizeBytes(),
                 d.tesseractAvailable(),
                 d.tesseractVersion(),
                 d.ollamaEnabled(),

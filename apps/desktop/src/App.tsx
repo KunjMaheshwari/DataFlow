@@ -5,6 +5,7 @@ import {
   type BackendRuntimeState,
 } from "@/features/runtime/BackendProvider";
 import { ThemeProvider } from "@/features/theme/ThemeProvider";
+import { SettingsProvider } from "@/features/settings/SettingsProvider";
 import { ToastProvider, ErrorState, LoadingState } from "@/components/feedback/Feedback";
 import { AppShell } from "@/components/layout/AppShell";
 import { HomeDashboard } from "@/features/dashboard/HomeDashboard";
@@ -127,7 +128,9 @@ export default function App({ transport, clientFactory }: AppProps = {}) {
     <ThemeProvider>
       <ToastProvider>
         <BackendProvider transport={transport} clientFactory={clientFactory}>
-          <ConnectedApp />
+          <SettingsProvider>
+            <ConnectedApp />
+          </SettingsProvider>
         </BackendProvider>
       </ToastProvider>
     </ThemeProvider>
