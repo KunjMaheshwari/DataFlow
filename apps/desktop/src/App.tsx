@@ -13,7 +13,6 @@ import { InboxView } from "@/features/inbox/InboxView";
 import { TasksView } from "@/features/tasks/TasksView";
 import { CommitmentsView } from "@/features/commitments/CommitmentsView";
 import { CalendarView } from "@/features/calendar/CalendarView";
-import { PersonalAdminView } from "@/features/personal-admin/PersonalAdminView";
 import { ReminderProvider, useReminders } from "@/features/reminders/ReminderProvider";
 import { NotificationCenterDrawer } from "@/features/reminders/NotificationCenterDrawer";
 import { SettingsView } from "@/features/settings/SettingsView";
@@ -62,8 +61,6 @@ function OperationalWorkspace() {
           <CommitmentsView />
         ) : activeRoute === "calendar" ? (
           <CalendarView onNavigateRoute={setActiveRoute} />
-        ) : activeRoute === "personal-admin" ? (
-          <PersonalAdminView onNavigateRoute={setActiveRoute} />
         ) : activeRoute === "settings" ? (
           <SettingsView />
         ) : (

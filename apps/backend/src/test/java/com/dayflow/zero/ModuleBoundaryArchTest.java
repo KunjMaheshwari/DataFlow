@@ -37,7 +37,6 @@ class ModuleBoundaryArchTest {
                     "..calendar..",
                     "..reminders..",
                     "..dashboard..",
-                    "..personaladmin..",
                     "..knowledge..",
                     "..documents..",
                     "..ai..",
@@ -57,7 +56,6 @@ class ModuleBoundaryArchTest {
                     "..calendar..",
                     "..reminders..",
                     "..dashboard..",
-                    "..personaladmin..",
                     "..knowledge..",
                     "..documents..",
                     "..ai..",
@@ -114,9 +112,4 @@ class ModuleBoundaryArchTest {
     static final ArchRule remindersInfrastructureMustNotBeAccessedAcrossModules = noClasses()
             .that().resideOutsideOfPackage("..reminders..")
             .should().dependOnClassesThat().resideInAPackage("..reminders.infrastructure..");
-
-    @ArchTest
-    static final ArchRule personalAdminInfrastructureMustNotBeAccessedAcrossModules = noClasses()
-            .that().resideOutsideOfPackage("..personaladmin..")
-            .should().dependOnClassesThat().resideInAPackage("..personaladmin.infrastructure..");
 }
