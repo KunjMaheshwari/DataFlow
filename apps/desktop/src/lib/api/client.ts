@@ -464,6 +464,83 @@ export interface SystemApiClient {
   }): Promise<DashboardProductivityMetrics>;
   getDashboardToday?(timezone?: string): Promise<TodayDashboardView>;
   getDashboardUpcoming?(days?: number, timezone?: string): Promise<UpcomingDashboardView>;
+  /* Personal Admin (Phase 9) */
+  getPersonalAdminOverview?(timezone?: string): Promise<PersonalAdminOverview>;
+  listAdminBills?(params?: {
+    status?: string;
+    category?: string;
+    query?: string;
+    page?: number;
+    size?: number;
+    sort?: string;
+    dir?: "asc" | "desc";
+  }): Promise<AdminPageResponse<AdminBillItem>>;
+  createAdminBill?(payload: CreateAdminBillPayload): Promise<AdminBillItem>;
+  updateAdminBill?(id: string, payload: UpdateAdminBillPayload): Promise<AdminBillItem>;
+  deleteAdminBill?(id: string): Promise<void>;
+  recordAdminBillPayment?(
+    billId: string,
+    payload: RecordBillPaymentPayload
+  ): Promise<RecordBillPaymentResponse>;
+  listAdminBillPayments?(billId: string): Promise<BillPaymentItem[]>;
+  listAdminSubscriptions?(params?: {
+    status?: string;
+    category?: string;
+    query?: string;
+    page?: number;
+    size?: number;
+    sort?: string;
+    dir?: "asc" | "desc";
+  }): Promise<AdminSubscriptionListResponse>;
+  createAdminSubscription?(payload: CreateAdminSubscriptionPayload): Promise<AdminSubscriptionItem>;
+  updateAdminSubscription?(
+    id: string,
+    payload: UpdateAdminSubscriptionPayload
+  ): Promise<AdminSubscriptionItem>;
+  deleteAdminSubscription?(id: string): Promise<void>;
+  listAdminInsurance?(params?: {
+    coverageType?: string;
+    status?: string;
+    query?: string;
+    page?: number;
+    size?: number;
+    sort?: string;
+    dir?: "asc" | "desc";
+  }): Promise<AdminPageResponse<AdminInsurancePolicyItem>>;
+  createAdminInsurance?(payload: CreateAdminInsurancePayload): Promise<AdminInsurancePolicyItem>;
+  updateAdminInsurance?(
+    id: string,
+    payload: UpdateAdminInsurancePayload
+  ): Promise<AdminInsurancePolicyItem>;
+  deleteAdminInsurance?(id: string): Promise<void>;
+  listAdminWarranties?(params?: {
+    status?: string;
+    query?: string;
+    page?: number;
+    size?: number;
+    sort?: string;
+    dir?: "asc" | "desc";
+  }): Promise<AdminPageResponse<AdminWarrantyItem>>;
+  createAdminWarranty?(payload: CreateAdminWarrantyPayload): Promise<AdminWarrantyItem>;
+  updateAdminWarranty?(id: string, payload: UpdateAdminWarrantyPayload): Promise<AdminWarrantyItem>;
+  deleteAdminWarranty?(id: string): Promise<void>;
+  listAdminExpiringDocuments?(params?: {
+    category?: string;
+    status?: string;
+    query?: string;
+    page?: number;
+    size?: number;
+    sort?: string;
+    dir?: "asc" | "desc";
+  }): Promise<AdminPageResponse<AdminExpiringDocumentItem>>;
+  createAdminExpiringDocument?(
+    payload: CreateAdminExpiringDocumentPayload
+  ): Promise<AdminExpiringDocumentItem>;
+  updateAdminExpiringDocument?(
+    id: string,
+    payload: UpdateAdminExpiringDocumentPayload
+  ): Promise<AdminExpiringDocumentItem>;
+  deleteAdminExpiringDocument?(id: string): Promise<void>;
 }
 
 export interface DashboardDailySummary {
@@ -567,6 +644,30 @@ export interface DashboardProductivityMetrics {
   dailyTrend: DashboardDailyCompletionPoint[];
 }
 
+export interface DashboardPersonalAdminPreviewItem {
+  id: string;
+  obligationType: string;
+  title: string;
+  provider: string;
+  date: string | null;
+  daysRemaining: number;
+  status: string;
+  amountMinor: number | null;
+  currency: string | null;
+  minorUnitScale: number | null;
+}
+
+export interface DashboardPersonalAdminSnapshot {
+  totalActiveObligations: number;
+  billsDueSoon: number;
+  upcomingSubscriptionRenewals: number;
+  insuranceRenewals: number;
+  expiringWarranties: number;
+  expiringDocuments: number;
+  overdueObligations: number;
+  upcomingItems: DashboardPersonalAdminPreviewItem[];
+}
+
 export interface DashboardOverview {
   greeting: string;
   profileDisplayName: string;
@@ -580,7 +681,324 @@ export interface DashboardOverview {
   upcomingCommitments: DashboardUpcomingCommitment[];
   reminderSnapshot: DashboardReminderSnapshot;
   productivity: DashboardProductivityMetrics;
+  personalAdminSnapshot?: DashboardPersonalAdminSnapshot;
   degradedSections: string[];
+}
+
+/* Personal Admin (Phase 9) */
+export type BillingFrequency =
+  | "WEEKLY"
+  | "MONTHLY"
+  | "QUARTERLY"
+  | "HALF_YEARLY"
+  | "YEARLY"
+  | "CUSTOM";
+
+export interface AdminPageResponse<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface AdminBillItem {
+  id: string;
+  title: string;
+  provider: string;
+  category: string;
+  amountMinor: number;
+  currency: string;
+  billingFrequency: BillingFrequency;
+  customIntervalDays: number | null;
+  billingDate: string | null;
+  dueDate: string;
+  status: "UPCOMING" | "PAID" | "CANCELLED";
+  effectiveStatus: "UPCOMING" | "DUE" | "PAID" | "OVERDUE" | "CANCELLED";
+  daysUntilDue: number;
+  paymentMethod: string;
+  notes: string;
+  attachmentId: string | null;
+  documentReference: string;
+  linkedCommitmentId: string | null;
+  linkedReminderId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAdminBillPayload {
+  title: string;
+  provider?: string;
+  category?: string;
+  amountMinor: number;
+  currency?: string;
+  billingFrequency?: BillingFrequency;
+  customIntervalDays?: number | null;
+  billingDate?: string | null;
+  dueDate: string;
+  paymentMethod?: string;
+  notes?: string;
+  attachmentId?: string | null;
+  documentReference?: string;
+}
+
+export interface UpdateAdminBillPayload extends Partial<CreateAdminBillPayload> {
+  status?: "UPCOMING" | "PAID" | "CANCELLED";
+  clearBillingDate?: boolean;
+  clearAttachmentId?: boolean;
+}
+
+export interface BillPaymentItem {
+  id: string;
+  billId: string;
+  paymentDate: string;
+  amountPaidMinor: number;
+  currency: string;
+  referenceId: string;
+  paymentMethod: string;
+  notes: string;
+  createdAt: string;
+}
+
+export interface RecordBillPaymentPayload {
+  paymentDate?: string;
+  amountPaidMinor?: number;
+  currency?: string;
+  referenceId?: string;
+  paymentMethod?: string;
+  notes?: string;
+  advanceToNextCycle?: boolean;
+}
+
+export interface RecordBillPaymentResponse {
+  payment: BillPaymentItem;
+  bill: AdminBillItem;
+}
+
+export interface AdminSubscriptionItem {
+  id: string;
+  name: string;
+  provider: string;
+  category: string;
+  costMinor: number;
+  currency: string;
+  billingFrequency: BillingFrequency;
+  customIntervalDays: number | null;
+  monthlyEquivalentMinor: number;
+  annualEquivalentMinor: number;
+  startDate: string;
+  nextRenewalDate: string | null;
+  cancellationDate: string | null;
+  autoRenew: boolean;
+  status: "ACTIVE" | "CANCELLED";
+  renewalApproaching: boolean;
+  daysUntilRenewal: number | null;
+  websiteUrl: string;
+  notes: string;
+  linkedCommitmentId: string | null;
+  linkedReminderId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CurrencyCostSummary {
+  currency: string;
+  minorUnitDigits: number;
+  activeCount: number;
+  monthlyEquivalentMinor: number;
+  annualEquivalentMinor: number;
+}
+
+export interface AdminSubscriptionListResponse extends AdminPageResponse<AdminSubscriptionItem> {
+  costSummaries: CurrencyCostSummary[];
+}
+
+export interface CreateAdminSubscriptionPayload {
+  name: string;
+  provider?: string;
+  category?: string;
+  costMinor: number;
+  currency?: string;
+  billingFrequency?: BillingFrequency;
+  customIntervalDays?: number | null;
+  startDate?: string;
+  nextRenewalDate?: string | null;
+  autoRenew?: boolean;
+  websiteUrl?: string;
+  notes?: string;
+}
+
+export interface UpdateAdminSubscriptionPayload extends Partial<CreateAdminSubscriptionPayload> {
+  status?: "ACTIVE" | "CANCELLED";
+  cancellationDate?: string | null;
+  clearNextRenewalDate?: boolean;
+  clearCancellationDate?: boolean;
+}
+
+export type InsuranceCoverageType = "HEALTH" | "VEHICLE" | "LIFE" | "TRAVEL" | "HOME" | "OTHER";
+
+export interface AdminInsurancePolicyItem {
+  id: string;
+  policyName: string;
+  provider: string;
+  policyNumber: string;
+  maskedPolicyNumber: string;
+  coverageType: InsuranceCoverageType;
+  premiumMinor: number;
+  currency: string;
+  startDate: string;
+  expirationDate: string;
+  renewalFrequency: BillingFrequency;
+  customIntervalDays: number | null;
+  status: "ACTIVE" | "CANCELLED";
+  effectiveStatus: "ACTIVE" | "EXPIRING_SOON" | "EXPIRED" | "CANCELLED";
+  daysUntilExpiration: number;
+  notes: string;
+  attachmentId: string | null;
+  documentReference: string;
+  linkedCommitmentId: string | null;
+  linkedReminderId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAdminInsurancePayload {
+  policyName: string;
+  provider?: string;
+  policyNumber?: string;
+  coverageType?: InsuranceCoverageType;
+  premiumMinor: number;
+  currency?: string;
+  startDate: string;
+  expirationDate: string;
+  renewalFrequency?: BillingFrequency;
+  customIntervalDays?: number | null;
+  notes?: string;
+  attachmentId?: string | null;
+  documentReference?: string;
+}
+
+export interface UpdateAdminInsurancePayload extends Partial<CreateAdminInsurancePayload> {
+  status?: "ACTIVE" | "CANCELLED";
+  clearAttachmentId?: boolean;
+}
+
+export interface AdminWarrantyItem {
+  id: string;
+  productName: string;
+  brand: string;
+  model: string;
+  serialNumber: string;
+  purchaseDate: string;
+  purchasePriceMinor: number | null;
+  currency: string | null;
+  warrantyStartDate: string;
+  warrantyExpirationDate: string;
+  warrantyDurationDays: number;
+  effectiveStatus: "ACTIVE" | "EXPIRING_SOON" | "EXPIRED" | "CANCELLED";
+  daysUntilExpiration: number;
+  seller: string;
+  attachmentId: string | null;
+  receiptReference: string;
+  notes: string;
+  linkedReminderId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAdminWarrantyPayload {
+  productName: string;
+  brand?: string;
+  model?: string;
+  serialNumber?: string;
+  purchaseDate: string;
+  purchasePriceMinor?: number | null;
+  currency?: string | null;
+  warrantyStartDate: string;
+  warrantyExpirationDate: string;
+  seller?: string;
+  attachmentId?: string | null;
+  receiptReference?: string;
+  notes?: string;
+}
+
+export interface UpdateAdminWarrantyPayload extends Partial<CreateAdminWarrantyPayload> {
+  clearPurchasePrice?: boolean;
+  clearAttachmentId?: boolean;
+}
+
+export type ExpiringDocumentCategory =
+  | "DRIVING_LICENCE"
+  | "PASSPORT"
+  | "VEHICLE_REGISTRATION"
+  | "IDENTITY"
+  | "CERTIFICATE"
+  | "MEMBERSHIP"
+  | "OTHER";
+
+export interface AdminExpiringDocumentItem {
+  id: string;
+  documentName: string;
+  documentCategory: ExpiringDocumentCategory;
+  issuingAuthority: string;
+  documentNumber: string;
+  maskedDocumentNumber: string;
+  issueDate: string | null;
+  expirationDate: string;
+  effectiveStatus: "ACTIVE" | "EXPIRING_SOON" | "EXPIRED" | "CANCELLED";
+  daysUntilExpiration: number;
+  attachmentId: string | null;
+  documentReference: string;
+  notes: string;
+  linkedReminderId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAdminExpiringDocumentPayload {
+  documentName: string;
+  documentCategory?: ExpiringDocumentCategory;
+  issuingAuthority?: string;
+  documentNumber?: string;
+  issueDate?: string | null;
+  expirationDate: string;
+  attachmentId?: string | null;
+  documentReference?: string;
+  notes?: string;
+}
+
+export interface UpdateAdminExpiringDocumentPayload
+  extends Partial<CreateAdminExpiringDocumentPayload> {
+  clearIssueDate?: boolean;
+  clearAttachmentId?: boolean;
+}
+
+export interface ObligationTimelineItem {
+  id: string;
+  section: "BILL" | "SUBSCRIPTION" | "INSURANCE" | "WARRANTY" | "DOCUMENT";
+  title: string;
+  subtitle: string;
+  targetDate: string;
+  daysRemaining: number;
+  statusLabel: string;
+  overdue: boolean;
+  amountMinor: number | null;
+  currency: string | null;
+}
+
+export interface PersonalAdminOverview {
+  defaultCurrency: string;
+  timezone: string;
+  totalActiveObligations: number;
+  billsDueSoon: number;
+  overdueBills: number;
+  upcomingSubscriptionRenewals: number;
+  insuranceRenewalsSoon: number;
+  expiringWarranties: number;
+  expiringDocuments: number;
+  overdueObligations: number;
+  subscriptionCostSummaries: CurrencyCostSummary[];
+  upcomingTimeline: ObligationTimelineItem[];
 }
 
 export interface TodayDashboardView {
@@ -1172,6 +1590,153 @@ export function createSystemApiClient(baseUrl: string, token: string): SystemApi
       const qs = new URLSearchParams({ days: String(days) });
       if (timezone) qs.set("timezone", timezone);
       return requestJson<UpcomingDashboardView>(`/api/v1/dashboard/upcoming?${qs.toString()}`);
+    },
+    /* Personal Admin (Phase 9) */
+    getPersonalAdminOverview: (timezone) => {
+      const qs = timezone ? `?timezone=${encodeURIComponent(timezone)}` : "";
+      return requestJson<PersonalAdminOverview>(`/api/v1/personal-admin/overview${qs}`);
+    },
+    listAdminBills: (params = {}) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      }
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<AdminPageResponse<AdminBillItem>>(`/api/v1/personal-admin/bills${s}`);
+    },
+    createAdminBill: (payload) =>
+      requestJson<AdminBillItem>("/api/v1/personal-admin/bills", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateAdminBill: (id, payload) =>
+      requestJson<AdminBillItem>(`/api/v1/personal-admin/bills/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    deleteAdminBill: async (id) => {
+      const resp = await fetch(
+        `${normalizedBase}/api/v1/personal-admin/bills/${encodeURIComponent(id)}`,
+        { method: "DELETE", headers: { "X-DayFlow-Token": token }, credentials: "omit" }
+      );
+      if (!resp.ok) throw await parseError(resp);
+    },
+    recordAdminBillPayment: (billId, payload) =>
+      requestJson<RecordBillPaymentResponse>(
+        `/api/v1/personal-admin/bills/${encodeURIComponent(billId)}/payments`,
+        { method: "POST", body: JSON.stringify(payload) }
+      ),
+    listAdminBillPayments: (billId) =>
+      requestJson<BillPaymentItem[]>(
+        `/api/v1/personal-admin/bills/${encodeURIComponent(billId)}/payments`
+      ),
+    listAdminSubscriptions: (params = {}) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      }
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<AdminSubscriptionListResponse>(
+        `/api/v1/personal-admin/subscriptions${s}`
+      );
+    },
+    createAdminSubscription: (payload) =>
+      requestJson<AdminSubscriptionItem>("/api/v1/personal-admin/subscriptions", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateAdminSubscription: (id, payload) =>
+      requestJson<AdminSubscriptionItem>(
+        `/api/v1/personal-admin/subscriptions/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify(payload) }
+      ),
+    deleteAdminSubscription: async (id) => {
+      const resp = await fetch(
+        `${normalizedBase}/api/v1/personal-admin/subscriptions/${encodeURIComponent(id)}`,
+        { method: "DELETE", headers: { "X-DayFlow-Token": token }, credentials: "omit" }
+      );
+      if (!resp.ok) throw await parseError(resp);
+    },
+    listAdminInsurance: (params = {}) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      }
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<AdminPageResponse<AdminInsurancePolicyItem>>(
+        `/api/v1/personal-admin/insurance${s}`
+      );
+    },
+    createAdminInsurance: (payload) =>
+      requestJson<AdminInsurancePolicyItem>("/api/v1/personal-admin/insurance", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateAdminInsurance: (id, payload) =>
+      requestJson<AdminInsurancePolicyItem>(
+        `/api/v1/personal-admin/insurance/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify(payload) }
+      ),
+    deleteAdminInsurance: async (id) => {
+      const resp = await fetch(
+        `${normalizedBase}/api/v1/personal-admin/insurance/${encodeURIComponent(id)}`,
+        { method: "DELETE", headers: { "X-DayFlow-Token": token }, credentials: "omit" }
+      );
+      if (!resp.ok) throw await parseError(resp);
+    },
+    listAdminWarranties: (params = {}) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      }
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<AdminPageResponse<AdminWarrantyItem>>(
+        `/api/v1/personal-admin/warranties${s}`
+      );
+    },
+    createAdminWarranty: (payload) =>
+      requestJson<AdminWarrantyItem>("/api/v1/personal-admin/warranties", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateAdminWarranty: (id, payload) =>
+      requestJson<AdminWarrantyItem>(
+        `/api/v1/personal-admin/warranties/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify(payload) }
+      ),
+    deleteAdminWarranty: async (id) => {
+      const resp = await fetch(
+        `${normalizedBase}/api/v1/personal-admin/warranties/${encodeURIComponent(id)}`,
+        { method: "DELETE", headers: { "X-DayFlow-Token": token }, credentials: "omit" }
+      );
+      if (!resp.ok) throw await parseError(resp);
+    },
+    listAdminExpiringDocuments: (params = {}) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      }
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<AdminPageResponse<AdminExpiringDocumentItem>>(
+        `/api/v1/personal-admin/expiring-documents${s}`
+      );
+    },
+    createAdminExpiringDocument: (payload) =>
+      requestJson<AdminExpiringDocumentItem>("/api/v1/personal-admin/expiring-documents", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateAdminExpiringDocument: (id, payload) =>
+      requestJson<AdminExpiringDocumentItem>(
+        `/api/v1/personal-admin/expiring-documents/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify(payload) }
+      ),
+    deleteAdminExpiringDocument: async (id) => {
+      const resp = await fetch(
+        `${normalizedBase}/api/v1/personal-admin/expiring-documents/${encodeURIComponent(id)}`,
+        { method: "DELETE", headers: { "X-DayFlow-Token": token }, credentials: "omit" }
+      );
+      if (!resp.ok) throw await parseError(resp);
     },
   };
 }

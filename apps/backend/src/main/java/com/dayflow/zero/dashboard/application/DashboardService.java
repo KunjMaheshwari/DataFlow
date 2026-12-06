@@ -13,6 +13,8 @@ import com.dayflow.zero.dashboard.domain.DashboardModels.DashboardOverview;
 import com.dayflow.zero.dashboard.domain.DashboardModels.FocusItem;
 import com.dayflow.zero.dashboard.domain.DashboardModels.InboxPreviewItem;
 import com.dayflow.zero.dashboard.domain.DashboardModels.InboxSnapshot;
+import com.dayflow.zero.dashboard.domain.DashboardModels.PersonalAdminPreviewItem;
+import com.dayflow.zero.dashboard.domain.DashboardModels.PersonalAdminSnapshot;
 import com.dayflow.zero.dashboard.domain.DashboardModels.ProductivityMetrics;
 import com.dayflow.zero.dashboard.domain.DashboardModels.ReminderPreviewItem;
 import com.dayflow.zero.dashboard.domain.DashboardModels.ReminderSnapshot;
@@ -23,6 +25,7 @@ import com.dayflow.zero.dashboard.domain.DashboardModels.UpcomingDashboardView;
 import com.dayflow.zero.inbox.application.InboxService;
 import com.dayflow.zero.inbox.domain.InboxItem;
 import com.dayflow.zero.inbox.domain.InboxOverview;
+import com.dayflow.zero.personaladmin.application.PersonalAdminService;
 import com.dayflow.zero.profile.application.ProfileService;
 import com.dayflow.zero.reminders.application.ReminderScheduler;
 import com.dayflow.zero.reminders.application.ReminderService;
@@ -74,6 +77,7 @@ public class DashboardService {
     private final InboxService inboxService;
     private final ReminderService reminderService;
     private final ReminderScheduler reminderScheduler;
+    private final PersonalAdminService personalAdminService;
     private final Clock clock;
 
     public DashboardService(
@@ -85,6 +89,7 @@ public class DashboardService {
             InboxService inboxService,
             ReminderService reminderService,
             ReminderScheduler reminderScheduler,
+            PersonalAdminService personalAdminService,
             Clock clock) {
         this.profileService = profileService;
         this.settingsService = settingsService;
@@ -94,6 +99,7 @@ public class DashboardService {
         this.inboxService = inboxService;
         this.reminderService = reminderService;
         this.reminderScheduler = reminderScheduler;
+        this.personalAdminService = personalAdminService;
         this.clock = clock;
     }
 
@@ -175,6 +181,38 @@ public class DashboardService {
             degraded.add("reminders");
         }
 
+        // Personal Admin Snapshot (read-only delegation to PersonalAdminService)
+        PersonalAdminSnapshot personalAdminSnapshot = new PersonalAdminSnapshot(0, 0, 0, 0, 0, 0, 0, List.of());
+        try {
+            var pa = personalAdminService.getOverview(zone.getId());
+            List<PersonalAdminPreviewItem> paItems = pa.upcomingTimeline().stream()
+                    .limit(6)
+                    .map(t -> new PersonalAdminPreviewItem(
+                            t.id(),
+                            t.section(),
+                            t.title(),
+                            t.subtitle(),
+                            t.targetDate() != null ? t.targetDate().toString() : null,
+                            t.daysRemaining(),
+                            t.statusLabel(),
+                            t.amountMinor(),
+                            t.currency(),
+                            t.currency() != null ? com.dayflow.zero.personaladmin.domain.CurrencyRules.minorUnitDigits(t.currency()) : null))
+                    .toList();
+            personalAdminSnapshot = new PersonalAdminSnapshot(
+                    pa.totalActiveObligations(),
+                    pa.billsDueSoon(),
+                    pa.upcomingSubscriptionRenewals(),
+                    pa.insuranceRenewalsSoon(),
+                    pa.expiringWarranties(),
+                    pa.expiringDocuments(),
+                    pa.overdueObligations(),
+                    paItems);
+        } catch (Exception ex) {
+            log.warn("Dashboard personalAdmin section degraded: {}", ex.getMessage());
+            degraded.add("personalAdmin");
+        }
+
         // Productivity Metrics (7-day window ending today)
         ProductivityMetrics productivity = computeProductivity(
                 today.minusDays(6), today, "7d", zone, activePending, overdueTasks, commitmentsDueSoon);
@@ -202,6 +240,7 @@ public class DashboardService {
                 upcomingCommitments,
                 reminderSnapshot,
                 productivity,
+                personalAdminSnapshot,
                 degraded
         );
     }

@@ -260,3 +260,16 @@ Key secondary indexes defined in `V1__init_schema.sql`:
 2. **Never edit an already-released migration file.** Always create a new versioned migration.
 3. Because SQLite has limited `ALTER TABLE` support, destructive column changes use the standard SQLite 12-step table-rebuild pattern inside a transaction with `PRAGMA foreign_keys = OFF` temporarily guarded by `PRAGMA foreign_key_check`.
 4. Before Flyway runs on startup, if pending migrations exist, the backend creates an automatic `PRE_MIGRATION` backup snapshot.
+
+---
+
+## 5. Phase 9 Tables (`V6__personal_admin.sql`)
+
+| Table | Purpose | Key Indexes & Foreign Keys |
+| :--- | :--- | :--- |
+| `admin_bills` | Recurring/one-off bills with integer minor-unit amounts (`amount_minor`, `currency`) | `attachment_id -> attachments(id)`, `linked_commitment_id -> commitments(id)`, `linked_reminder_id -> reminders(id)`; `idx_admin_bills_due_status` |
+| `admin_bill_payments` | Transactional manual bill payment history (`amount_paid_minor`, `payment_date`, `reference_id`) | `bill_id -> admin_bills(id) ON DELETE CASCADE`; `idx_admin_bill_payments_bill_date` |
+| `admin_subscriptions` | Recurring subscriptions (`cost_minor`, `billing_frequency`, `next_renewal_date`, `auto_renew`) | `linked_commitment_id -> commitments(id)`, `linked_reminder_id -> reminders(id)`; `idx_admin_subscriptions_status_renewal` |
+| `admin_insurance_policies` | Insurance policies (`coverage_type`, `premium_minor`, `start_date`, `expiration_date`) | `attachment_id -> attachments(id)`, `linked_commitment_id`, `linked_reminder_id`; `idx_admin_insurance_expiration` |
+| `admin_warranties` | Product warranties (`purchase_date`, `warranty_start_date`, `warranty_expiration_date`) | `attachment_id -> attachments(id)`, `linked_reminder_id -> reminders(id)`; `idx_admin_warranties_expiration` |
+| `admin_expiring_documents` | Expiring documents (`document_category`, `issue_date`, `expiration_date`) | `attachment_id -> attachments(id)`, `linked_reminder_id -> reminders(id)`; `idx_admin_documents_expiration` |

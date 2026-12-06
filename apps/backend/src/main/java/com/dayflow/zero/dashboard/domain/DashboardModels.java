@@ -116,6 +116,30 @@ public final class DashboardModels {
             List<DailyCompletionPoint> dailyTrend
     ) {}
 
+    public record PersonalAdminPreviewItem(
+            String id,
+            String obligationType,
+            String title,
+            String provider,
+            String date,
+            long daysRemaining,
+            String status,
+            Long amountMinor,
+            String currency,
+            Integer minorUnitScale
+    ) {}
+
+    public record PersonalAdminSnapshot(
+            long totalActiveObligations,
+            long billsDueSoon,
+            long upcomingSubscriptionRenewals,
+            long insuranceRenewals,
+            long expiringWarranties,
+            long expiringDocuments,
+            long overdueObligations,
+            List<PersonalAdminPreviewItem> upcomingItems
+    ) {}
+
     public record DashboardOverview(
             String greeting,
             String profileDisplayName,
@@ -129,6 +153,7 @@ public final class DashboardModels {
             List<UpcomingCommitmentItem> upcomingCommitments,
             ReminderSnapshot reminderSnapshot,
             ProductivityMetrics productivity,
+            PersonalAdminSnapshot personalAdminSnapshot,
             List<String> degradedSections
     ) {}
 

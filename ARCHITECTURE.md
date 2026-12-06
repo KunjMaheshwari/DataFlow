@@ -223,3 +223,10 @@ Independent of binary backups, users can export their entire workspace to a plai
 - `tasks.json`, `projects.json`, `tags.json`
 - `notes/<slug>-<id>.md` (with YAML frontmatter)
 - `attachments/<original-filename>`
+
+---
+
+## 6. Phase 9 Personal Admin Module (`com.dayflow.zero.personaladmin`)
+
+- **Role:** Local-first tracking for bills, bill payment history, recurring subscriptions, insurance policies, product warranties, and expiring documents.
+- **Module Boundaries:** `personaladmin` uses `Commitments` (`CommitmentService`), `Reminders` (`ReminderService`), `System` (`SettingsService`), and `Tasks` (`RecurrenceFrequency`) solely through domain/application APIs; `dashboard` reads `PersonalAdminService.getOverview(...)` for `PersonalAdminSnapshot`. Cross-module `infrastructure` access is blocked by `ModuleBoundaryArchTest`.

@@ -1174,6 +1174,357 @@ paths:
         "200":
           description: Upcoming dashboard view
 
+  /api/v1/personal-admin/overview:
+    get:
+      operationId: getPersonalAdminOverview
+      tags: [personal-admin]
+      summary: Persisted Personal Admin summary counts, per-currency subscription equivalents, and upcoming timeline
+      parameters:
+        - name: timezone
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Personal Admin overview
+
+  /api/v1/personal-admin/bills:
+    get:
+      operationId: listAdminBills
+      tags: [personal-admin]
+      summary: List bills with pagination, search, status/category filter, and allowlisted sorting
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/SizeParam"
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: query
+          in: query
+          schema:
+            type: string
+        - name: sort
+          in: query
+          schema:
+            type: string
+        - name: dir
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        "200":
+          description: Paged list of bills
+    post:
+      operationId: createAdminBill
+      tags: [personal-admin]
+      summary: Create a bill and idempotently synchronize its commitment and reminder
+      responses:
+        "201":
+          description: Created bill
+
+  /api/v1/personal-admin/bills/{id}:
+    get:
+      operationId: getAdminBill
+      tags: [personal-admin]
+      summary: Get a single bill by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bill details
+    patch:
+      operationId: updateAdminBill
+      tags: [personal-admin]
+      summary: Update a bill and re-sync commitment/reminder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated bill
+    delete:
+      operationId: deleteAdminBill
+      tags: [personal-admin]
+      summary: Archive/delete a bill and cancel linked future reminders
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted bill
+
+  /api/v1/personal-admin/bills/{id}/payments:
+    get:
+      operationId: listAdminBillPayments
+      tags: [personal-admin]
+      summary: List payment history for a bill
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Payment history
+    post:
+      operationId: recordAdminBillPayment
+      tags: [personal-admin]
+      summary: Record a manual bill payment (tracking only; never initiates payments)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Recorded payment and updated bill
+
+  /api/v1/personal-admin/subscriptions:
+    get:
+      operationId: listAdminSubscriptions
+      tags: [personal-admin]
+      summary: List subscriptions with filters, sorting, and per-currency cost summaries
+      responses:
+        "200":
+          description: Paged subscriptions and per-currency summaries
+    post:
+      operationId: createAdminSubscription
+      tags: [personal-admin]
+      summary: Create a subscription and sync renewal commitment/reminder
+      responses:
+        "201":
+          description: Created subscription
+
+  /api/v1/personal-admin/subscriptions/{id}:
+    get:
+      operationId: getAdminSubscription
+      tags: [personal-admin]
+      summary: Get a subscription by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Subscription details
+    patch:
+      operationId: updateAdminSubscription
+      tags: [personal-admin]
+      summary: Update or cancel a subscription
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated subscription
+    delete:
+      operationId: deleteAdminSubscription
+      tags: [personal-admin]
+      summary: Archive/delete a subscription
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted subscription
+
+  /api/v1/personal-admin/insurance:
+    get:
+      operationId: listAdminInsurancePolicies
+      tags: [personal-admin]
+      summary: List insurance policies
+      responses:
+        "200":
+          description: Paged insurance policies
+    post:
+      operationId: createAdminInsurancePolicy
+      tags: [personal-admin]
+      summary: Create an insurance policy and sync commitment/reminder
+      responses:
+        "201":
+          description: Created insurance policy
+
+  /api/v1/personal-admin/insurance/{id}:
+    get:
+      operationId: getAdminInsurancePolicy
+      tags: [personal-admin]
+      summary: Get an insurance policy by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Insurance policy details
+    patch:
+      operationId: updateAdminInsurancePolicy
+      tags: [personal-admin]
+      summary: Update an insurance policy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated insurance policy
+    delete:
+      operationId: deleteAdminInsurancePolicy
+      tags: [personal-admin]
+      summary: Archive/delete an insurance policy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted insurance policy
+
+  /api/v1/personal-admin/warranties:
+    get:
+      operationId: listAdminWarranties
+      tags: [personal-admin]
+      summary: List product warranties
+      responses:
+        "200":
+          description: Paged warranties
+    post:
+      operationId: createAdminWarranty
+      tags: [personal-admin]
+      summary: Create a product warranty and sync expiration reminder
+      responses:
+        "201":
+          description: Created warranty
+
+  /api/v1/personal-admin/warranties/{id}:
+    get:
+      operationId: getAdminWarranty
+      tags: [personal-admin]
+      summary: Get a warranty by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Warranty details
+    patch:
+      operationId: updateAdminWarranty
+      tags: [personal-admin]
+      summary: Update a warranty
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated warranty
+    delete:
+      operationId: deleteAdminWarranty
+      tags: [personal-admin]
+      summary: Archive/delete a warranty
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted warranty
+
+  /api/v1/personal-admin/expiring-documents:
+    get:
+      operationId: listAdminExpiringDocuments
+      tags: [personal-admin]
+      summary: List expiring administrative documents
+      responses:
+        "200":
+          description: Paged expiring documents
+    post:
+      operationId: createAdminExpiringDocument
+      tags: [personal-admin]
+      summary: Create an expiring document record and sync expiration reminder
+      responses:
+        "201":
+          description: Created expiring document
+
+  /api/v1/personal-admin/expiring-documents/{id}:
+    get:
+      operationId: getAdminExpiringDocument
+      tags: [personal-admin]
+      summary: Get an expiring document by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Expiring document details
+    patch:
+      operationId: updateAdminExpiringDocument
+      tags: [personal-admin]
+      summary: Update an expiring document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated expiring document
+    delete:
+      operationId: deleteAdminExpiringDocument
+      tags: [personal-admin]
+      summary: Archive/delete an expiring document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted expiring document
+
 components:
   securitySchemes:
     SessionTokenAuth:

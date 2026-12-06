@@ -83,3 +83,11 @@ The Tauri desktop shell and Java 21 Spring Boot backend communicate exclusively 
 - Reminder diagnostics (`/api/v1/reminders/diagnostics`) expose only safe operational counters and permission state — never tokens, file paths, or document contents.
 
 Security issues should be reported privately via the repository's Security Advisories workflow rather than public issue trackers. Never commit secrets, personal databases, or real user documents to the repository.
+
+---
+
+## Personal Admin Privacy & Financial Safety (Phase 9)
+
+- **Tracking-Only Design:** DayFlow Zero never connects to banking APIs, payment gateways, or subscription providers, and never initiates financial transactions.
+- **Credential & Card Rejection:** DayFlow Zero never stores bank credentials, CVVs, or UPI PINs; `PersonalAdminService` rejects 13–19 digit card-number-like patterns in `paymentMethod` fields.
+- **Sensitive Identifier Protection:** Optional `policyNumber` (insurance) and `documentNumber` (expiring documents) are stored strictly in local SQLite, masked (`****1234`) in list views, and never emitted to logs, error messages, Reminders, Commitments, or Dashboard summaries.

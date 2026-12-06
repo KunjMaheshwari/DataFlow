@@ -27,6 +27,7 @@ import type {
   DashboardOverview,
   DashboardProductivityMetrics,
 } from "@/lib/api/client";
+import { formatMinorAmount } from "@/features/personal-admin/currencyFormat";
 import {
   MOCK_FOCUS_TASKS,
   MOCK_OVERVIEW_METRICS,
@@ -770,6 +771,110 @@ export function HomeDashboard({
           )}
         </Card>
       </div>
+
+      {/* F2. Personal Admin & Financial Obligations Summary */}
+      {hasLiveDashboardApi && overview?.personalAdminSnapshot && (
+        <section aria-label="Personal Admin summary">
+          <Card padding="md" className="space-y-3">
+            <SectionHeader
+              title="Personal Admin"
+              meta={`${overview.personalAdminSnapshot.totalActiveObligations} active obligations`}
+              action={
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  trailingIcon={<ArrowRight size={12} />}
+                  onClick={() => onNavigateRoute?.("personal-admin")}
+                >
+                  Open Personal Admin
+                </Button>
+              }
+            />
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--bg-secondary)] border border-[var(--border-subtle)]">
+                <p className="text-[var(--text-muted)]">Bills Due Soon</p>
+                <p className="text-base font-semibold tabular-nums mt-0.5 text-[var(--status-warning)]">
+                  {overview.personalAdminSnapshot.billsDueSoon}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--bg-secondary)] border border-[var(--border-subtle)]">
+                <p className="text-[var(--text-muted)]">Sub Renewals</p>
+                <p className="text-base font-semibold tabular-nums mt-0.5 text-[var(--accent)]">
+                  {overview.personalAdminSnapshot.upcomingSubscriptionRenewals}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--bg-secondary)] border border-[var(--border-subtle)]">
+                <p className="text-[var(--text-muted)]">Insurance</p>
+                <p className="text-base font-semibold tabular-nums mt-0.5 text-[var(--text-primary)]">
+                  {overview.personalAdminSnapshot.insuranceRenewals}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--bg-secondary)] border border-[var(--border-subtle)]">
+                <p className="text-[var(--text-muted)]">Warranties</p>
+                <p className="text-base font-semibold tabular-nums mt-0.5 text-[var(--text-primary)]">
+                  {overview.personalAdminSnapshot.expiringWarranties}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--bg-secondary)] border border-[var(--border-subtle)]">
+                <p className="text-[var(--text-muted)]">Doc Renewals</p>
+                <p className="text-base font-semibold tabular-nums mt-0.5 text-[var(--text-primary)]">
+                  {overview.personalAdminSnapshot.expiringDocuments}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--bg-secondary)] border border-[var(--border-subtle)]">
+                <p className="text-[var(--text-muted)]">Overdue</p>
+                <p
+                  className={cn(
+                    "text-base font-semibold tabular-nums mt-0.5",
+                    overview.personalAdminSnapshot.overdueObligations > 0
+                      ? "text-[var(--status-error)]"
+                      : "text-[var(--status-success)]"
+                  )}
+                >
+                  {overview.personalAdminSnapshot.overdueObligations}
+                </p>
+              </div>
+            </div>
+
+            {overview.personalAdminSnapshot.upcomingItems.length > 0 && (
+              <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] pt-1">
+                {overview.personalAdminSnapshot.upcomingItems.slice(0, 4).map((item) => (
+                  <div
+                    key={`${item.obligationType}-${item.id}`}
+                    className="py-2 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="min-w-0 flex items-center gap-2">
+                      <Badge tone={item.daysRemaining < 0 ? "error" : "neutral"}>
+                        {item.obligationType}
+                      </Badge>
+                      <span className="font-medium text-[var(--text-primary)] truncate">
+                        {item.title}
+                      </span>
+                      {item.provider && (
+                        <span className="text-[var(--text-muted)] truncate hidden sm:inline">
+                          · {item.provider}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {item.amountMinor !== null && item.currency && (
+                        <span className="font-mono text-[var(--text-primary)] tabular-nums">
+                          {formatMinorAmount(
+                            item.amountMinor,
+                            item.currency,
+                            item.minorUnitScale
+                          )}
+                        </span>
+                      )}
+                      <span className="text-[var(--text-muted)] tabular-nums">{item.date}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </section>
+      )}
 
       {/* G. Productivity Statistics & 7-Day Trend */}
       <section aria-label="Productivity overview">

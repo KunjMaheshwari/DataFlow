@@ -52,3 +52,10 @@
 ## License
 
 Licensed under the [Apache License, Version 2.0](./LICENSE).
+
+## Implemented Capabilities (Phases 0–9)
+
+- **Phases 0–4:** Local-first Tauri 2 + Java 21 Spring Boot + SQLite foundation, loopback `STDIN` token security, design system shell, and local profile/settings.
+- **Phases 5–7:** Smart Inbox & Universal Capture (PDFBox/Tesseract), Tasks & Personal Commitments with timezone-aware recurrence, Unified Calendar & Intelligent Reminder Engine.
+- **Phase 8:** Dashboard & Productivity Overview command center.
+- **Phase 9:** Personal Admin & Financial Obligations (Overview, Bills & Payment History, Subscriptions with per-currency monthly/annual equivalents, Insurance, Warranties, and Expiring Documents) integrated with Commitments, Reminders, and Dashboard.
