@@ -508,6 +508,14 @@ pub fn resolve_backend_jar(resource_dir: Option<&Path>) -> PathBuf {
             .join("..")
             .join("backend")
             .join("target")
+            .join("dayflow-zero-backend-1.0.0.jar"),
+        PathBuf::from("apps/backend/target/dayflow-zero-backend-1.0.0.jar"),
+        PathBuf::from("../backend/target/dayflow-zero-backend-1.0.0.jar"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("backend")
+            .join("target")
             .join("dayflow-zero-backend-0.1.0-SNAPSHOT.jar"),
         PathBuf::from("apps/backend/target/dayflow-zero-backend-0.1.0-SNAPSHOT.jar"),
         PathBuf::from("../backend/target/dayflow-zero-backend-0.1.0-SNAPSHOT.jar"),
@@ -518,7 +526,7 @@ pub fn resolve_backend_jar(resource_dir: Option<&Path>) -> PathBuf {
         }
     }
 
-    PathBuf::from("apps/backend/target/dayflow-zero-backend-0.1.0-SNAPSHOT.jar")
+    PathBuf::from("apps/backend/target/dayflow-zero-backend-1.0.0.jar")
 }
 
 #[cfg(test)]

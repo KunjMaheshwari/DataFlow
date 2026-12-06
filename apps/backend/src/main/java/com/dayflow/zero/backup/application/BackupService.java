@@ -308,7 +308,11 @@ public class BackupService {
                     repository.checkpointAndEvictPool();
                     Files.deleteIfExists(dataDir.resolve("db/dayflow.db-wal"));
                     Files.deleteIfExists(dataDir.resolve("db/dayflow.db-shm"));
-                    Files.copy(rollbackDbCopy, dataDir.resolve("db/dayflow.db"), StandardCopyOption.REPLACE_EXISTING);
+                    Path liveDb = dataDir.resolve("db/dayflow.db");
+                    Path rollbackTmp = liveDb.resolveSibling("dayflow.db.rollback.tmp");
+                    Files.copy(rollbackDbCopy, rollbackTmp, StandardCopyOption.REPLACE_EXISTING);
+                    Files.move(rollbackTmp, liveDb, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    repository.checkpointAndEvictPool();
                 }
                 if (rollbackVaultDir != null && Files.isDirectory(rollbackVaultDir)) {
                     replaceDirectoryContents(rollbackVaultDir, dataDir.resolve("vault"));

@@ -1,0 +1,24 @@
+name: Feature Request
+description: Propose a new local-first improvement for DayFlow Zero
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What workflow or personal productivity problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+    validations:
+      required: true
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Principle Alignment
+      options:
+        - label: This feature works 100% offline with zero mandatory paid APIs or cloud accounts.
+          required: true

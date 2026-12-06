@@ -67,7 +67,7 @@ class SystemEndpointsIntegrationTest {
                 .contains("phase3-trace-001");
         JsonNode health = mapper.readTree(healthResp.body());
         assertThat(health.get("status").asText()).isEqualTo("UP");
-        assertThat(health.get("version").asText()).isEqualTo("0.1.0");
+        assertThat(health.get("version").asText()).isEqualTo("1.0.0");
         assertThat(health.get("dbSchemaVersion").asText()).isEqualTo("9");
         assertThat(health.get("uptimeMs").asLong()).isGreaterThanOrEqualTo(0);
 

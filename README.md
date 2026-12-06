@@ -1,65 +1,104 @@
 # DayFlow Zero
 
-**DayFlow Zero** is a free, open-source, local-first desktop productivity platform that helps people capture, organize, remember, and complete everyday commitments — with zero mandatory recurring costs, zero cloud lock-in, and complete data ownership.
+**DayFlow Zero** is a free, open-source (`Apache-2.0`), local-first desktop productivity platform that helps you capture, organize, remember, and complete everyday commitments — with **zero mandatory recurring costs**, **zero cloud lock-in**, **zero telemetry by default**, and **complete local data ownership**.
 
-## Core Principles
+---
 
-1. **Zero mandatory recurring costs** — No paid APIs, subscriptions, hosted databases, or cloud storage required.
-2. **Local-first data architecture** — All structured data lives in a local SQLite database; attachments live in a local content-addressed vault.
-3. **Offline-first functionality** — 100% of core features work without an internet connection.
-4. **Optional local AI** — Integrates with a local [Ollama](https://ollama.com/) runtime when installed and enabled; degrades gracefully when absent.
-5. **Complete data ownership** — Standard SQLite, Markdown/JSON export, and deterministic backup/restore.
-6. **No mandatory account registration** — Launch and use immediately.
-7. **Open-source dependencies** — Every dependency is vetted for OSI-approved open-source licensing.
-8. **Cross-platform desktop compatibility** — macOS, Windows, and Linux via Tauri 2 + Java 21.
+## Key Features
 
-## Repository Layout
+- **Dashboard & Productivity Overview:** Unified daily focus view combining tasks, commitments, calendar schedule, inbox queue, reminders, and personal obligations.
+- **Smart Inbox & Universal Capture:** Rapid capture for notes, tasks, commitments, and files with built-in offline PDF text extraction (Apache PDFBox) and optional local OCR (Tesseract).
+- **Tasks & Personal Commitments:** Full lifecycle management, priorities, tags, subtasks, and timezone-aware recurring schedules.
+- **Calendar & Intelligent Reminder Engine:** Schedule views, due-item projections, snooze/dismiss workflows, and native desktop notifications.
+- **Personal Admin & Financial Obligations:** Centralized tracker for bills & payment history, subscriptions (per-currency monthly/annual equivalents), insurance policies, warranties, and expiring documents.
+- **Documents & Personal Knowledge Management:** Local content-addressed document vault with folders, categories, tags, immutable version history, offline PDF/image/text previews, and cross-module links.
+- **Global Search & Intelligent Navigation (`⌘K` / `Ctrl+K`):** Sub-millisecond SQLite FTS5 search across 11 entity types with composable filters, keyboard navigation, and recent searches.
+- **Optional Local AI (Disabled by Default):** Connects only to a user-installed loopback [Ollama](https://ollama.com/) instance (`127.0.0.1`) for read-only inbox triage, document summaries, natural-language parsing, and daily planning.
+- **Productivity Analytics:** Deterministic, timezone-safe daily, weekly, and monthly productivity metrics computed directly from local SQLite data.
+- **Local Workflow Automation:** Allowlisted trigger/condition/action engine with recursion guards, idempotency keys, approval gates, and audit history.
+- **Backup & Disaster Recovery:** Consistent SQLite `VACUUM INTO` + vault ZIP snapshots with SHA-256 manifests, ZIP-Slip protection, automatic `PRE_RESTORE` snapshots, atomic rollback on failure, and retention policies.
+
+---
+
+## Architecture Overview
 
 ```text
-.
-├── apps/
-│   ├── desktop/              # Tauri 2 + React + TypeScript + Vite + Tailwind + shadcn/ui
-│   └── backend/              # Java 21 + Spring Boot + Spring JDBC + SQLite + Flyway
-├── packages/
-│   └── contracts/            # Shared OpenAPI 3.1 contract definitions
-├── docs/
-│   └── adr/                  # Architecture Decision Records
-├── scripts/                  # Local development and packaging helper scripts
-├── PRD.md                    # Product Requirements Document
-├── ARCHITECTURE.md           # System Architecture, Module Boundaries, Lifecycle, Backup
-├── DATABASE_SCHEMA.md        # SQLite Schema, Indexes, FTS5, and Relationships
-├── API_REFERENCE.md          # Local HTTP/JSON & Tauri IPC API Contracts
-├── SECURITY.md               # Threat Model & Local Backend Communication Security
-├── DEVELOPMENT.md            # Local Setup, Tooling, and Reproducible Workflows
-├── ROADMAP.md                # Phased Delivery Roadmap
-└── DEPENDENCY_LICENSES.md    # Dependency Audit, Licenses, and Technical Risks
+┌────────────────────────────────────────────────────────────────────┐
+│  Tauri 2 Native Desktop Shell (Rust + React 19 + TypeScript)       │
+│  • Least-privilege capabilities (core:default) & strict CSP        │
+│  • Single-instance OS lock & backend process supervisor/watchdog   │
+│  • Generates 256-bit per-launch session token delivered via STDIN  │
+└───────────────────────────────┬────────────────────────────────────┘
+                                │ Loopback HTTP (127.0.0.1:<ephemeral>)
+                                │ Header: X-DayFlow-Token
+┌───────────────────────────────▼────────────────────────────────────┐
+│  Bundled Minimal Java 21 Runtime (jlink) + Spring Boot Backend     │
+│  • Modular monolith enforced by ArchUnit (19 boundary rules)       │
+│  • SQLite 3 (WAL, foreign_keys=ON, FTS5) + Flyway migrations V1–V9 │
+│  • Local OS AppData directory: db/, vault/, backups/, logs/        │
+└────────────────────────────────────────────────────────────────────┘
 ```
+
+### Data Ownership & Safe Upgrades / Uninstalls
+- All user data is stored in the OS application data directory (e.g., `~/Library/Application Support/com.dayflow.zero` on macOS, `%APPDATA%\com.dayflow.zero` on Windows, `~/.local/share/com.dayflow.zero` on Linux; overridable via `DAYFLOW_DATA_DIR`).
+- **Upgrading or uninstalling the application binary never deletes your user data.** Flyway automatically applies forward-only schema migrations on upgrade while preserving existing records.
+
+---
+
+## Installation & Building from Source
+
+End users of packaged releases **do not need to install Java** — production bundles embed a minimal `jlink` Java 21 runtime alongside the backend JAR.
+
+### Prerequisites (Building from Source)
+- **Java 21 LTS JDK** (Eclipse Temurin / OpenJDK 21 with `jlink`)
+- **Apache Maven 3.9+**, **Node.js 22+**, **pnpm 10+**, **Rust 1.80+** (`rustup`)
+- Platform desktop build tools (see [DEVELOPMENT.md](./DEVELOPMENT.md))
+
+### Production Desktop Build
+
+#### macOS (Apple Silicon / Intel) & Linux (x64)
+```bash
+# 1. Build backend JAR and stage minimal jlink Java 21 runtime
+./scripts/prepare-release-resources.sh
+
+# 2. Install frontend dependencies and build native Tauri bundle
+cd apps/desktop
+pnpm install --frozen-lockfile
+pnpm tauri build
+```
+Artifacts are written to `apps/desktop/src-tauri/target/release/bundle/`:
+- **macOS:** `.app` bundle and `.dmg` installer
+- **Linux:** `.deb`, `.rpm`, and `.AppImage` packages
+
+#### Windows (x64, PowerShell)
+```powershell
+# 1. Build backend JAR and stage minimal jlink Java 21 runtime
+.\scripts\prepare-release-resources.ps1
+
+# 2. Install frontend dependencies and build native NSIS/MSI installers
+cd apps\desktop
+pnpm install --frozen-lockfile
+pnpm tauri build
+```
+
+---
 
 ## Documentation Index
 
 | Document | Purpose |
 | :--- | :--- |
-| [PRD.md](./PRD.md) | Product vision, personas, functional & non-functional requirements, out-of-scope boundaries |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | Modular monolith architecture, module boundaries, desktop lifecycle, backup & recovery |
-| [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) | Relational schema, ER diagram, FTS5 search indexes, Flyway migration conventions |
-| [API_REFERENCE.md](./API_REFERENCE.md) | Localhost REST API contract, error envelopes, pagination, Tauri IPC bridge |
-| [SECURITY.md](./SECURITY.md) | Local-only threat model, ephemeral port + per-launch bearer token, CSP, storage security |
-| [DEVELOPMENT.md](./DEVELOPMENT.md) | Prerequisites, environment setup, running desktop & backend, testing |
-| [ROADMAP.md](./ROADMAP.md) | Phase 0 through Phase 5 milestones and exit criteria |
-| [DEPENDENCY_LICENSES.md](./DEPENDENCY_LICENSES.md) | Complete license inventory, compatibility analysis, and technical risk register |
-| [docs/adr/](./docs/adr/README.md) | Architecture Decision Records (ADRs) |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | Modular monolith architecture, module boundaries, lifecycle, backup & recovery |
+| [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) | SQLite schema, ER diagram, FTS5 indexes, Flyway migrations |
+| [API_REFERENCE.md](./API_REFERENCE.md) | Localhost REST API contract & Tauri IPC bridge |
+| [SECURITY.md](./SECURITY.md) | Local threat model, session-token security, vulnerability disclosure |
+| [DEVELOPMENT.md](./DEVELOPMENT.md) | Local development setup, testing, and environment variables |
+| [CONTRIBUTING.md](./CONTRIBUTING.md) | Contribution guidelines and pull-request checklist |
+| [CHANGELOG.md](./CHANGELOG.md) | Version history and release notes |
+| [DEPENDENCY_LICENSES.md](./DEPENDENCY_LICENSES.md) | Open-source license inventory and compatibility audit |
+| [NOTICE](./NOTICE) | Apache-2.0 third-party attribution notices |
+
+---
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](./LICENSE).
-
-## Implemented Capabilities (Phases 0–13)
-
-- **Phases 0–4:** Local-first Tauri 2 + Java 21 Spring Boot + SQLite foundation, loopback `STDIN` token security, design system shell, and local profile/settings.
-- **Phases 5–7:** Smart Inbox & Universal Capture (PDFBox/Tesseract), Tasks & Personal Commitments with timezone-aware recurrence, Unified Calendar & Intelligent Reminder Engine.
-- **Phase 8:** Dashboard & Productivity Overview command center.
-- **Phase 9:** Personal Admin & Financial Obligations (Overview, Bills & Payment History, Subscriptions with per-currency monthly/annual equivalents, Insurance, Warranties, and Expiring Documents) integrated with Commitments, Reminders, and Dashboard.
-- **Phase 10:** Documents & Personal Knowledge Management (local vault library, folders, categories, tags, immutable version history, offline PDF/image/text previews, FTS5 search, cross-module links, and Storage Overview).
-- **Phase 11:** Global Search & Intelligent Navigation (`⌘K` / `Ctrl+K` offline FTS5 search across all 11 entity types, composable filters, deterministic ranking, keyboard navigation, recent searches, and quick navigation).
-- **Phase 12:** Intelligence, Search & Automation — Optional Local AI (`NoAiProvider` default + loopback-only `OllamaAiProvider`), Deterministic Productivity Analytics (Overview/Daily/Weekly/Monthly/Insights), and Local Workflow Automation (allowlisted rule engine, recursion/idempotency guards, approval gates, and execution history).
-- **Phase 13:** Reliability, Security & Quality Engineering — Local Backup & Disaster Recovery (`VACUUM INTO` + Vault ZIP snapshots, SHA-256 manifests, ZIP-Slip protection, pre-restore snapshots & automatic rollback, retention policies), full security/dependency hardening, performance baseline & optimization, and end-to-end QA (`80` backend, `29` frontend, `7` Tauri tests).
+Licensed under the [Apache License, Version 2.0](./LICENSE). See [NOTICE](./NOTICE) for third-party attributions.

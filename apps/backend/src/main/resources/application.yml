@@ -25,7 +25,7 @@ server:
   shutdown: graceful
 
 dayflow:
-  version: 0.1.0
+  version: 1.0.0
   data-dir: ${DAYFLOW_DATA_DIR:${user.home}/.dayflow-zero}
   security:
     token-source: STDIN
