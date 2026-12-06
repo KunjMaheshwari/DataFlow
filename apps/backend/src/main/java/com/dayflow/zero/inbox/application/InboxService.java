@@ -275,7 +275,9 @@ public class InboxService {
             throw new DomainConflictException("Item archived", "Archived items cannot be marked reviewed.");
         }
         repository.markReviewed(id, clock.instant());
-        return getItem(id);
+        InboxItem reviewed = getItem(id);
+        publishInboxSearchUpsert(reviewed);
+        return reviewed;
     }
 
     @Transactional
@@ -287,19 +289,15 @@ public class InboxService {
         return archived;
     }
 
+    @Transactional
     public void deleteItem(String id) {
         InboxItem item = getItem(id);
+        repository.deleteById(id);
         eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("INBOX_ITEM", id));
-        deleteRecordTransactional(id);
         if (item.storageReference() != null) {
             storageAdapter.deleteQuietly(item.storageReference());
         }
         log.info("Deleted inbox item (id={})", id);
-    }
-
-    @Transactional
-    protected void deleteRecordTransactional(String id) {
-        repository.deleteById(id);
     }
 
     public InboxDiagnostics getDiagnostics() {

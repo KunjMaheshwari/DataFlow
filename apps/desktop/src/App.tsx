@@ -44,7 +44,7 @@ function OperationalWorkspace() {
       <AppShell
         activeRoute={activeRoute}
         onSelectRoute={setActiveRoute}
-        onOpenSearch={() => setSearchOpen(true)}
+        onOpenSearch={() => setSearchOpen((prev) => !prev)}
         onOpenQuickCapture={() => openQuickCapture()}
         onOpenNotifications={() => setNotificationsOpen(true)}
         unreadNotificationCount={unreadCount}

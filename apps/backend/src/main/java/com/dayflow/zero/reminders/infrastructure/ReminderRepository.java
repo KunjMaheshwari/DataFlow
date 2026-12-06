@@ -129,6 +129,20 @@ public class ReminderRepository {
         return spec.query((rs, rowNum) -> mapReminder(rs, now)).list();
     }
 
+    public List<Reminder> listAllPage(int limit, int offset, Instant now) {
+        int boundedLimit = Math.min(Math.max(limit, 1), 500);
+        int boundedOffset = Math.max(offset, 0);
+        return jdbcClient.sql("""
+                SELECT * FROM reminders
+                ORDER BY created_at ASC, id ASC
+                LIMIT :limit OFFSET :offset
+                """)
+                .param("limit", boundedLimit)
+                .param("offset", boundedOffset)
+                .query((rs, rowNum) -> mapReminder(rs, now))
+                .list();
+    }
+
     public void update(Reminder r) {
         jdbcClient.sql("""
                 UPDATE reminders SET

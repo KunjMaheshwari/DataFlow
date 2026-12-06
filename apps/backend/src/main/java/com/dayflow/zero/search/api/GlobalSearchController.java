@@ -36,10 +36,12 @@ public class GlobalSearchController {
             @RequestParam(defaultValue = "false") boolean includeArchived,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "relevance") String sort) {
+            @RequestParam(defaultValue = "relevance") String sort,
+            @RequestParam(defaultValue = "true") boolean recordRecent) {
         return service.search(
                 q, types, category, status, from, to, includeArchived, sort,
-                Pagination.PageRequest.of(page, size, null, "desc"));
+                Pagination.PageRequest.of(page, size, null, "desc"),
+                recordRecent);
     }
 
     @GetMapping("/recent")

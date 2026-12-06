@@ -7,9 +7,12 @@ import com.dayflow.zero.common.pagination.Pagination;
 import com.dayflow.zero.search.domain.SearchModels.SearchEntityType;
 import com.dayflow.zero.search.infrastructure.GlobalSearchRepository;
 import com.dayflow.zero.security.LocalSecurityFilter;
+import com.dayflow.zero.tasks.application.TaskService;
+import com.dayflow.zero.tasks.domain.TaskPriority;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -18,15 +21,23 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -56,6 +67,15 @@ class GlobalSearchIntegrationTest {
 
     @Autowired
     private GlobalSearchRepository searchRepository;
+
+    @Autowired
+    private TaskService taskService;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private final HttpClient http = HttpClient.newHttpClient();
     private final ObjectMapper mapper = new ObjectMapper();
@@ -231,11 +251,166 @@ class GlobalSearchIntegrationTest {
                 "Updated description", "work", "Work", "IN_PROGRESS", "2026-12-20", false, "tasks"), now);
         long updateMs = (System.nanoTime() - updateStart) / 1_000_000L;
 
-        System.out.printf("SEARCH_BENCHMARK: rows=5400 indexMs=%d exactQueryMs=%d bodyFilteredQueryMs=%d singleUpdateMs=%d%n",
-                indexMs, exactMs, bodyMs, updateMs);
+        long deleteStart = System.nanoTime();
+        searchRepository.remove("TASK", "bench-task-1234");
+        long deleteMs = (System.nanoTime() - deleteStart) / 1_000_000L;
+
+        String longQuery = "Quarterly Budget Review Statement Document Invoice Utility Bill ".repeat(4);
+        long largeQueryStart = System.nanoTime();
+        searchRepository.search(
+                com.dayflow.zero.search.domain.SearchModels.normalizeQuery(longQuery),
+                Set.of(), null, null, null, null, false, "relevance",
+                Pagination.PageRequest.of(0, 20, null, "desc"));
+        long largeQueryMs = (System.nanoTime() - largeQueryStart) / 1_000_000L;
+
+        // 8 concurrent searches against 5,400-row FTS5 index
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        long concurrentStart = System.nanoTime();
+        try {
+            List<Callable<Integer>> calls = new ArrayList<>();
+            for (int t = 0; t < 8; t++) {
+                final int idx = t;
+                calls.add(() -> searchRepository.search(
+                        "uniqueToken" + (100 + idx), Set.of(SearchEntityType.DOCUMENT),
+                        null, null, null, null, false, "relevance",
+                        Pagination.PageRequest.of(0, 20, null, "desc")).items().size());
+            }
+            List<Future<Integer>> futures = pool.invokeAll(calls);
+            for (Future<Integer> f : futures) {
+                assertThat(f.get()).isEqualTo(1);
+            }
+        } catch (Exception e) {
+            throw new AssertionError("Concurrent search failed", e);
+        } finally {
+            pool.shutdownNow();
+        }
+        long concurrentMs = (System.nanoTime() - concurrentStart) / 1_000_000L;
+
+        // Verify EXPLAIN QUERY PLAN uses FTS5 virtual table + search_metadata PK index
+        List<String> plan = jdbcTemplate.query(
+                """
+                EXPLAIN QUERY PLAN
+                SELECT m.entity_id
+                FROM search_index si
+                JOIN search_metadata m ON m.entity_type = si.entity_type AND m.entity_id = si.entity_id
+                WHERE search_index MATCH ? AND m.archived = 0
+                """,
+                (rs, rowNum) -> rs.getString("detail"),
+                "\"uniqueToken777\"*");
+        String joinedPlan = String.join(" | ", plan);
+        assertThat(joinedPlan).contains("VIRTUAL TABLE INDEX");
+        assertThat(joinedPlan).contains("sqlite_autoindex_search_metadata_1");
+
+        System.out.printf(
+                "SEARCH_BENCHMARK: rows=5400 indexMs=%d exactQueryMs=%d bodyFilteredQueryMs=%d singleUpdateMs=%d singleDeleteMs=%d largeQueryMs=%d concurrent8ThreadsMs=%d plan=[%s]%n",
+                indexMs, exactMs, bodyMs, updateMs, deleteMs, largeQueryMs, concurrentMs, joinedPlan);
 
         // Clean up benchmark rows so other tests remain unaffected
         searchRepository.clearAll();
+    }
+
+    @Test
+    void shouldEnforceAuthPreventInjectionPreserveRollbackSyncOrphanRemindersAndReconcileMultiPage() throws Exception {
+        // 1. All /api/v1/search* endpoints must reject missing or invalid X-DayFlow-Token with 401
+        for (String[] reqSpec : List.of(
+                new String[]{"GET", "/api/v1/search?q=test"},
+                new String[]{"GET", "/api/v1/search/recent"},
+                new String[]{"DELETE", "/api/v1/search/recent"},
+                new String[]{"GET", "/api/v1/search/suggestions"},
+                new String[]{"POST", "/api/v1/search/reindex"}
+        )) {
+            HttpRequest.Builder noAuth = HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:" + port + reqSpec[1]));
+            if ("POST".equals(reqSpec[0])) noAuth.POST(HttpRequest.BodyPublishers.ofString("{}"));
+            else if ("DELETE".equals(reqSpec[0])) noAuth.DELETE();
+            else noAuth.GET();
+            HttpResponse<String> r1 = http.send(noAuth.build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(r1.statusCode()).as("No token %s %s", reqSpec[0], reqSpec[1]).isEqualTo(401);
+
+            HttpRequest.Builder badAuth = HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:" + port + reqSpec[1]))
+                    .header(LocalSecurityFilter.TOKEN_HEADER, "invalid-token");
+            if ("POST".equals(reqSpec[0])) badAuth.POST(HttpRequest.BodyPublishers.ofString("{}"));
+            else if ("DELETE".equals(reqSpec[0])) badAuth.DELETE();
+            else badAuth.GET();
+            HttpResponse<String> r2 = http.send(badAuth.build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(r2.statusCode()).as("Invalid token %s %s", reqSpec[0], reqSpec[1]).isEqualTo(401);
+        }
+
+        // 2. SQL injection, malformed FTS5 operators, control chars, and >200-char queries handled safely
+        for (String adversarial : List.of(
+                "' OR 1=1 --",
+                "\"\"\"***:::((()))",
+                "AND OR NOT NEAR/3",
+                "hello\u0000world\u0007",
+                "a".repeat(350)
+        )) {
+            String encoded = URLEncoder.encode(adversarial, StandardCharsets.UTF_8);
+            JsonNode res = getJson("/api/v1/search?q=" + encoded + "&recordRecent=false");
+            assertThat(res.has("results")).isTrue();
+        }
+
+        // 3. recordRecent=false must not record recent queries; recordRecent=true records them
+        delete("/api/v1/search/recent", 204);
+        getJson("/api/v1/search?q=transientPrefix&recordRecent=false");
+        assertThat(getJson("/api/v1/search/recent").size()).isEqualTo(0);
+        getJson("/api/v1/search?q=confirmedQuery&recordRecent=true");
+        assertThat(getJson("/api/v1/search/recent").size()).isEqualTo(1);
+        assertThat(getJson("/api/v1/search/recent").get(0).get("queryText").asText()).isEqualTo("confirmedQuery");
+
+        // 4. Transaction rollback integrity: rolled-back task creation must NOT leave ghost FTS5/metadata rows
+        String ghostToken = "RollbackGhostToken99123";
+        transactionTemplate.executeWithoutResult(status -> {
+            taskService.createTask(new TaskService.CreateTaskCommand(
+                    ghostToken, "Should be rolled back", TaskPriority.MEDIUM,
+                    null, null, null, null, null, null, null, null));
+            status.setRollbackOnly();
+        });
+        assertThat(getJson("/api/v1/search?q=" + ghostToken + "&recordRecent=false")
+                .get("results").get("items").size()).isEqualTo(0);
+        Long metaRows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM search_metadata WHERE title = ?", Long.class, ghostToken);
+        assertThat(metaRows).isEqualTo(0L);
+
+        // 5. Orphan reminder cancellation sync when parent task is deleted
+        JsonNode parentTask = postJson("/api/v1/tasks", """
+                {"title": "OrphanParentTask77", "priority": "MEDIUM"}
+                """, 201);
+        String parentTaskId = parentTask.get("task").get("id").asText();
+        postJson("/api/v1/reminders", """
+                {"title": "OrphanChildReminder77", "message": "Follow up",
+                 "sourceType": "TASK", "sourceEntityId": "%s",
+                 "scheduledAt": "%sT12:00:00Z", "timezone": "UTC"}
+                """.formatted(parentTaskId, LocalDate.now().plusDays(2)), 201);
+
+        assertThat(getJson("/api/v1/search?q=OrphanChildReminder77&types=REMINDER&recordRecent=false")
+                .get("results").get("items").size()).isEqualTo(1);
+
+        delete("/api/v1/tasks/" + parentTaskId, 204);
+        assertThat(getJson("/api/v1/search?q=OrphanChildReminder77&types=REMINDER&recordRecent=false")
+                .get("results").get("items").size()).isEqualTo(0);
+        JsonNode archivedRem = getJson("/api/v1/search?q=OrphanChildReminder77&types=REMINDER&includeArchived=true&recordRecent=false");
+        assertThat(archivedRem.get("results").get("items").size()).isEqualTo(1);
+        assertThat(archivedRem.get("results").get("items").get(0).get("status").asText()).isEqualTo("CANCELLED");
+
+        // 6. Multi-page reconciliation (>100 tasks) must not truncate at page 0
+        List<String> bulkTaskIds = new ArrayList<>();
+        for (int i = 0; i < 105; i++) {
+            String title = (i == 104) ? "MultiPageTailSentinel105" : "BulkReconcileTask " + i;
+            bulkTaskIds.add(taskService.createTask(new TaskService.CreateTaskCommand(
+                    title, "Reconciliation test", TaskPriority.LOW,
+                    null, null, null, null, null, null, null, null)).task().id());
+        }
+        try {
+            JsonNode reindex = postJson("/api/v1/search/reindex", "{}", 200);
+            assertThat(reindex.get("indexedCount").asLong()).isGreaterThanOrEqualTo(105L);
+            JsonNode tail = getJson("/api/v1/search?q=MultiPageTailSentinel105&types=TASK&recordRecent=false");
+            assertThat(tail.get("results").get("items").size()).isEqualTo(1);
+        } finally {
+            for (String id : bulkTaskIds) {
+                taskService.deleteTask(id);
+            }
+        }
     }
 
     private JsonNode getJson(String path) throws Exception {

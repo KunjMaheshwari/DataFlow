@@ -238,5 +238,41 @@ describe("Phase 11 Global Search & Intelligent Navigation UI", () => {
     expect(await screen.findByText("Search unavailable")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Try Again/i }));
     await waitFor(() => expect(client.globalSearch).toHaveBeenCalledTimes(2));
+
+    // Cmd+K toggles the dialog closed
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Search workspace")).toBeNull();
+    });
+  });
+
+  it("does not pollute recent searches on live typing and records recent query on selection", async () => {
+    const client = createMockClient();
+    render(<App transport={createTransport()} clientFactory={() => client} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Today's Focus")).toBeTruthy();
+    });
+
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    const searchBox = await screen.findByLabelText("Search workspace");
+
+    fireEvent.change(searchBox, { target: { value: "electricity" } });
+    expect(await screen.findByText("Electricity Bill")).toBeTruthy();
+
+    // Live debounced search must pass recordRecent: false
+    await waitFor(() => {
+      expect(client.globalSearch).toHaveBeenCalledWith(
+        expect.objectContaining({ q: "electricity", recordRecent: false })
+      );
+    });
+
+    // Selecting a result records the final query with recordRecent: true
+    fireEvent.click(screen.getByText("Electricity Bill"));
+    await waitFor(() => {
+      expect(client.globalSearch).toHaveBeenCalledWith(
+        expect.objectContaining({ q: "electricity", recordRecent: true })
+      );
+    });
   });
 });

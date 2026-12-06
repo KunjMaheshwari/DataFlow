@@ -149,13 +149,11 @@ export function GlobalSearchDialog({
           includeArchived: archived,
           size: 20,
           sort: q.trim() ? "relevance" : "updatedAt",
+          recordRecent: false,
         });
         if (seq !== requestSeq.current) return;
         setResults(resp.results.items);
         setActiveIndex(0);
-        if (q.trim().length >= 2) {
-          void loadMeta();
-        }
       } catch (err) {
         if (seq !== requestSeq.current) return;
         setError(err instanceof Error ? err.message : "Search failed.");
@@ -211,8 +209,17 @@ export function GlobalSearchDialog({
     return items;
   }, [results, quickNavItems, typeFilter]);
 
+  const safeActiveIndex =
+    flatSelectable.length > 0 ? Math.min(activeIndex, flatSelectable.length - 1) : 0;
+
   const handleSelectEntry = useCallback(
     (entry: (typeof flatSelectable)[number]) => {
+      const submittedQuery = query.trim();
+      if (submittedQuery.length >= 2 && apiClient?.globalSearch) {
+        void apiClient
+          .globalSearch({ q: submittedQuery, size: 1, recordRecent: true })
+          .catch(() => {});
+      }
       if (entry.kind === "result") {
         onNavigateRoute?.(entry.item.routeId as NavRouteId);
       } else {
@@ -220,7 +227,7 @@ export function GlobalSearchDialog({
       }
       onClose();
     },
-    [onNavigateRoute, onClose]
+    [apiClient, query, onNavigateRoute, onClose]
   );
 
   const handleKeyDown = (ev: React.KeyboardEvent) => {
@@ -233,7 +240,7 @@ export function GlobalSearchDialog({
       setActiveIndex((prev) => (prev - 1 + flatSelectable.length) % flatSelectable.length);
     } else if (ev.key === "Enter") {
       ev.preventDefault();
-      const target = flatSelectable[activeIndex];
+      const target = flatSelectable[safeActiveIndex];
       if (target) handleSelectEntry(target);
     }
   };
@@ -382,7 +389,7 @@ export function GlobalSearchDialog({
                   </p>
                   {results.map((item, idx) => {
                     const Icon = iconForEntity(item.entityType);
-                    const selected = idx === activeIndex;
+                    const selected = idx === safeActiveIndex;
                     return (
                       <button
                         key={`${item.entityType}-${item.entityId}`}
@@ -424,7 +431,7 @@ export function GlobalSearchDialog({
                   </p>
                   {quickNavItems.map((nav, navIdx) => {
                     const flatIdx = results.length + navIdx;
-                    const selected = flatIdx === activeIndex;
+                    const selected = flatIdx === safeActiveIndex;
                     return (
                       <button
                         key={nav.id}

@@ -1,5 +1,6 @@
 package com.dayflow.zero.inbox.infrastructure;
 
+import com.dayflow.zero.common.events.DomainEntityEvents;
 import com.dayflow.zero.inbox.domain.ExtractionResult;
 import com.dayflow.zero.inbox.domain.InboxItem;
 import com.dayflow.zero.inbox.domain.ProcessingStatus;
@@ -14,7 +15,9 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -33,19 +36,23 @@ public class InboxProcessingExecutor {
     private final InboxFileStorageAdapter storageAdapter;
     private final DocumentExtractionEngine extractionEngine;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     private final Set<String> inFlightIds = ConcurrentHashMap.newKeySet();
     private final ThreadPoolExecutor executor;
 
+    @Autowired
     public InboxProcessingExecutor(
             InboxRepository repository,
             InboxFileStorageAdapter storageAdapter,
             DocumentExtractionEngine extractionEngine,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher eventPublisher) {
         this.repository = repository;
         this.storageAdapter = storageAdapter;
         this.extractionEngine = extractionEngine;
         this.clock = clock;
+        this.eventPublisher = eventPublisher;
         this.executor = new ThreadPoolExecutor(
                 1,
                 1,
@@ -58,6 +65,14 @@ public class InboxProcessingExecutor {
                     return t;
                 }
         );
+    }
+
+    public InboxProcessingExecutor(
+            InboxRepository repository,
+            InboxFileStorageAdapter storageAdapter,
+            DocumentExtractionEngine extractionEngine,
+            Clock clock) {
+        this(repository, storageAdapter, extractionEngine, clock, e -> {});
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -108,6 +123,14 @@ public class InboxProcessingExecutor {
                     result.errorMessage(),
                     clock.instant()
             );
+            repository.findById(itemId).ifPresent(updated ->
+                    eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                            "INBOX_ITEM", updated.id(), updated.title(),
+                            updated.extractedText() != null ? updated.extractedText() : "",
+                            updated.captureType().name() + " " + updated.processingStatus().name(),
+                            updated.captureType().name(), updated.processingStatus().name(),
+                            updated.capturedAt().toString().substring(0, 10),
+                            updated.archivedAt() != null, "inbox")));
             log.info("Completed inbox extraction (id={}, type={}, status={})",
                     itemId, item.captureType(), result.status());
         } catch (Exception e) {

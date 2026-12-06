@@ -167,6 +167,11 @@ public class ReminderService {
     }
 
     @Transactional(readOnly = true)
+    public List<Reminder> listAllPage(int limit, int offset) {
+        return repository.listAllPage(limit, offset, clock.instant());
+    }
+
+    @Transactional(readOnly = true)
     public Reminder getById(String id) {
         TimeAndIdConfiguration.requireValidId(id, "id");
         return repository.findById(id, clock.instant())
@@ -346,8 +351,14 @@ public class ReminderService {
     public void onSourceEntityDeleted(DomainEntityEvents.SourceEntityDeletedEvent event) {
         if (event == null || event.sourceEntityId() == null) return;
         ReminderSourceType type = ReminderSourceType.parse(event.sourceType());
-        int cancelled = repository.cancelBySource(type, event.sourceEntityId(), clock.instant());
+        Instant now = clock.instant();
+        int cancelled = repository.cancelBySource(type, event.sourceEntityId(), now);
         if (cancelled > 0) {
+            List<Reminder> cancelledReminders = repository.list(
+                    ReminderStatus.CANCELLED, type, event.sourceEntityId(), true, 200, now);
+            for (Reminder r : cancelledReminders) {
+                publishReminderSearchUpsert(r);
+            }
             log.info("Cancelled {} orphan reminder(s) for deleted {} (id={})",
                     cancelled, type, event.sourceEntityId());
         }
@@ -400,6 +411,7 @@ public class ReminderService {
                 now
         );
         repository.insert(auto);
+        publishReminderSearchUpsert(auto);
         log.info("Created automatic default reminder (id={}, sourceType={}, sourceId={})",
                 auto.id(), type, event.sourceEntityId());
     }

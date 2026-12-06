@@ -1952,6 +1952,12 @@ paths:
           schema:
             type: string
             enum: [relevance, date, title, updatedAt]
+        - name: recordRecent
+          in: query
+          description: Whether to persist the normalized query in local search_recent_queries (false for debounced keystroke previews)
+          schema:
+            type: boolean
+            default: true
       responses:
         "200":
           description: Ranked paginated global search results with concise snippets and navigation targets

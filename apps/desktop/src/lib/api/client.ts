@@ -642,6 +642,7 @@ export interface SystemApiClient {
     page?: number;
     size?: number;
     sort?: "relevance" | "date" | "title" | "updatedAt";
+    recordRecent?: boolean;
   }): Promise<GlobalSearchResponse>;
   listRecentSearches?(): Promise<RecentSearchItem[]>;
   clearRecentSearches?(): Promise<void>;

@@ -301,6 +301,11 @@ public class CalendarService {
     }
 
     @Transactional(readOnly = true)
+    public List<CalendarEvent> listEventsPage(int limit, int offset) {
+        return repository.findAllPage(limit, offset);
+    }
+
+    @Transactional(readOnly = true)
     public CalendarEvent getEvent(String id) {
         TimeAndIdConfiguration.requireValidId(id, "id");
         return repository.findById(id)

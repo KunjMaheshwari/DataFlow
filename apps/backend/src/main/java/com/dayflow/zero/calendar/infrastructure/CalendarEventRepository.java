@@ -77,6 +77,20 @@ public class CalendarEventRepository {
                 .list();
     }
 
+    public List<CalendarEvent> findAllPage(int limit, int offset) {
+        int boundedLimit = Math.min(Math.max(limit, 1), 500);
+        int boundedOffset = Math.max(offset, 0);
+        return jdbcClient.sql("""
+                SELECT * FROM calendar_events
+                ORDER BY starts_at ASC, id ASC
+                LIMIT :limit OFFSET :offset
+                """)
+                .param("limit", boundedLimit)
+                .param("offset", boundedOffset)
+                .query(this::mapRow)
+                .list();
+    }
+
     public void update(CalendarEvent event) {
         jdbcClient.sql("""
                 UPDATE calendar_events SET
