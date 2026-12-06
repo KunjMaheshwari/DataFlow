@@ -149,8 +149,8 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
 
   const sendTestNotification = useCallback(async () => {
     const title = settings.notifications.genericNotificationText
-      ? "DayFlow Zero Reminder"
-      : "DayFlow Zero Test Notification";
+      ? "Kunj’s Productivity App Reminder"
+      : "Kunj’s Productivity App Test Notification";
     const body = settings.notifications.genericNotificationText
       ? "You have a local reminder notification."
       : "Local desktop notifications are configured and working offline.";

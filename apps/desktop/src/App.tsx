@@ -108,7 +108,7 @@ function RuntimeGate({ runtime }: { runtime: BackendRuntimeState }) {
       <main className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center p-8">
         <Card padding="lg" className="max-w-md w-full text-center space-y-2">
           <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--accent)]">
-            DayFlow Zero
+            Kunj’s Productivity App
           </p>
           <LoadingState
             label={

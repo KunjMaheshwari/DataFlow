@@ -118,7 +118,7 @@ pub fn run() {
             send_native_notification
         ])
         .build(tauri::generate_context!())
-        .expect("error while building DayFlow Zero desktop application");
+        .expect("error while building Kunj’s Productivity App desktop application");
 
     app.run(|app_handle, event| {
         if let RunEvent::ExitRequested { .. } | RunEvent::Exit = event {

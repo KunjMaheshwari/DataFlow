@@ -108,7 +108,7 @@ export function ProfileSection({ onDirtyChange }: ProfileSectionProps) {
       await uploadAvatar(file);
       notify({
         title: "Avatar updated",
-        description: "Stored locally inside your DayFlow Zero vault.",
+        description: "Stored locally inside your Kunj’s Productivity App vault.",
         tone: "success",
       });
     } catch (err) {

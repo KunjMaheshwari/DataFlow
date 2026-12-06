@@ -1124,7 +1124,7 @@ export function SettingsView() {
                   <div className="flex items-start justify-between gap-3">
                     <SectionHeader
                       title="Optional Local AI (Ollama)"
-                      meta="100% optional, local-only intelligence. DayFlow Zero works completely offline with AI disabled."
+                      meta="100% optional, local-only intelligence. Kunj’s Productivity App works completely offline with AI disabled."
                     />
                     <Badge tone={draftAi.enabled ? "success" : "neutral"}>
                       {draftAi.enabled ? "Enabled (Local)" : "Disabled"}
@@ -1308,12 +1308,12 @@ export function SettingsView() {
 
             {section === "about" && (
               <Card padding="md" className="max-w-2xl space-y-3">
-                <SectionHeader title="About DayFlow Zero" />
+                <SectionHeader title="About Kunj’s Productivity App" />
                 <p className="text-[13px] text-[var(--text-primary)] font-medium">
                   Your life, organized. Your data, yours. Forever free.
                 </p>
                 <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                  DayFlow Zero is an open-source (Apache-2.0), local-first, offline-first personal
+                  Kunj’s Productivity App is an open-source (Apache-2.0), local-first, offline-first personal
                   productivity desktop application built with Tauri 2, React, TypeScript, Java 21,
                   Spring Boot, and SQLite. Zero accounts, zero telemetry, and zero mandatory cloud
                   services.
@@ -1368,7 +1368,7 @@ export function SettingsView() {
         onClose={() => setConfirmRestartOpen(false)}
         onConfirm={() => void runtime.restart()}
         title="Restart local backend engine?"
-        description="DayFlow Zero will gracefully checkpoint SQLite and start a fresh authenticated local backend session."
+        description="Kunj’s Productivity App will gracefully checkpoint SQLite and start a fresh authenticated local backend session."
         confirmLabel="Restart Engine"
       />
     </div>

@@ -61,7 +61,7 @@ export function LocalAiPanel({ onOpenSettings }: { onOpenSettings?: () => void }
           <div className="flex items-center gap-2">
             <ShieldCheck size={15} className="text-[var(--status-success)] shrink-0" />
             <span>
-              Local AI is disabled by default. All DayFlow Zero features operate 100% offline without AI.
+              Local AI is disabled by default. All Kunj’s Productivity App features operate 100% offline without AI.
             </span>
           </div>
           {onOpenSettings && (

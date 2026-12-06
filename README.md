@@ -1,6 +1,6 @@
-# DayFlow Zero
+# Kunj’s Productivity App
 
-**DayFlow Zero** is a free, open-source (`Apache-2.0`), local-first desktop productivity platform that helps you capture, organize, remember, and complete everyday commitments — with **zero mandatory recurring costs**, **zero cloud lock-in**, **zero telemetry by default**, and **complete local data ownership**.
+**Kunj’s Productivity App** *(built on the DayFlow Zero open-source architecture, identifier `com.dayflow.zero`)* is a free, open-source (`Apache-2.0`), local-first desktop productivity platform that helps you capture, organize, remember, and complete everyday commitments — with **zero mandatory recurring costs**, **zero cloud lock-in**, **zero telemetry by default**, and **complete local data ownership**.
 
 ---
 

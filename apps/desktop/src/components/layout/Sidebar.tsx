@@ -112,15 +112,15 @@ export function Sidebar({
       >
         {!collapsed && (
           <div className="flex items-center gap-2 min-w-0">
-            <span
+            <img
+              src="/app-icon.png"
+              alt=""
               aria-hidden="true"
-              className="h-6 w-6 rounded-[6px] bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center text-xs font-bold tracking-tight shrink-0 shadow-[var(--shadow-xs)]"
-            >
-              D0
-            </span>
+              className="h-6 w-6 rounded-[6px] object-cover shrink-0 shadow-[var(--shadow-xs)]"
+            />
             <div className="min-w-0">
               <p className="text-[13px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] truncate leading-none">
-                DayFlow Zero
+                Kunj’s Productivity App
               </p>
               <p className="text-[10px] text-[var(--text-muted)] truncate mt-0.5 leading-none">
                 Local-first

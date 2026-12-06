@@ -30,7 +30,7 @@ impl SingleInstanceLock {
 
         file.try_lock().map_err(|_| {
             format!(
-                "Another instance of DayFlow Zero is already running (lock held at {}).",
+                "Another instance of Kunj’s Productivity App is already running (lock held at {}).",
                 lock_path.display()
             )
         })?;

@@ -185,7 +185,7 @@ export function BackupRecoverySection() {
         onClose={() => setRestoreTarget(null)}
         onConfirm={() => void handleConfirmRestore()}
         title="Restore local backup?"
-        description="DayFlow Zero will validate checksums, save a pre-restore recovery snapshot of your current data, restore the selected backup, and verify SQLite integrity."
+        description="Kunj’s Productivity App will validate checksums, save a pre-restore recovery snapshot of your current data, restore the selected backup, and verify SQLite integrity."
         confirmLabel="Restore Backup"
         danger
       />

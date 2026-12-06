@@ -99,7 +99,7 @@ export function BackendProvider({
       if (mountedRef.current) {
         setPhase("failed");
         setErrorMessage(
-          "DayFlow Zero must be launched inside the Tauri desktop runtime (no hardcoded backend port)."
+          "Kunj’s Productivity App must be launched inside the Tauri desktop runtime (no hardcoded backend port)."
         );
       }
       return true;

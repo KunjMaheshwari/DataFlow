@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **DayFlow Zero** are documented in this file.
+All notable changes to **Kunj’s Productivity App** *(formerly DayFlow Zero; bundle ID `com.dayflow.zero` preserved)* are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.0.0] — 2026-12-06 (Initial Public Release)
@@ -22,6 +22,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Productivity Analytics:** Deterministic, timezone-safe SQLite aggregations for daily, weekly, and monthly productivity trends and insights.
 - **Local Workflow Automation:** Allowlisted trigger/condition/action engine with recursion guards, persisted idempotency keys, approval gates, and execution history.
 - **Backup & Disaster Recovery:** Consistent SQLite `VACUUM INTO` + vault ZIP snapshots with SHA-256 `manifest.json`, ZIP-Slip/symlink rejection, `PRE_RESTORE` snapshots, atomic rollback on failure, FTS5 rebuild, scheduled backups, and retention cleanup.
+
+### Branding
+- Official display name set to **Kunj’s Productivity App** with custom application icon generated from `appIcon.png` across macOS, Windows, and Linux bundles (preserving bundle identifier `com.dayflow.zero`, SQLite schema/migrations, and user data directories).
 
 ### Security & Dependency Hardening
 - Upgraded Spring Boot to `3.5.16` (Tomcat `10.1.62`, Jackson `2.18.11`, Log4j API `2.25.5`, PDFBox `3.0.8`), resolving 78 Maven transitive advisories.
