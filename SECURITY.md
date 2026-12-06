@@ -91,3 +91,11 @@ Security issues should be reported privately via the repository's Security Advis
 - **Tracking-Only Design:** DayFlow Zero never connects to banking APIs, payment gateways, or subscription providers, and never initiates financial transactions.
 - **Credential & Card Rejection:** DayFlow Zero never stores bank credentials, CVVs, or UPI PINs; `PersonalAdminService` rejects 13–19 digit card-number-like patterns in `paymentMethod` fields.
 - **Sensitive Identifier Protection:** Optional `policyNumber` (insurance) and `documentNumber` (expiring documents) are stored strictly in local SQLite, masked (`****1234`) in list views, and never emitted to logs, error messages, Reminders, Commitments, or Dashboard summaries.
+
+---
+
+## Documents Library Security (Phase 10)
+
+- **Untrusted Input & Signature Validation:** `DocumentVaultAdapter` validates magic bytes (`PDF`, `PNG`, `JPEG`, `WEBP`) and strict UTF-8 plain text (`TXT`), rejecting executables (`MZ`, `ELF`), null bytes, and oversized (>20 MB) uploads.
+- **Vault Isolation:** Blobs are stored under `DAYFLOW_DATA_DIR/vault/documents/` with `0700`/`0600` POSIX permissions and canonical path-traversal checks; internal vault paths are never returned to the frontend.
+- **Safe Serving & Rendering:** Content responses include `X-Content-Type-Options: nosniff` and require `X-DayFlow-Token`; text previews render safely without HTML/script execution.

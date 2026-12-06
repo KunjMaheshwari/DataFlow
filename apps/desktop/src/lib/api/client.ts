@@ -541,6 +541,95 @@ export interface SystemApiClient {
     payload: UpdateAdminExpiringDocumentPayload
   ): Promise<AdminExpiringDocumentItem>;
   deleteAdminExpiringDocument?(id: string): Promise<void>;
+  /* Documents & Personal Knowledge (Phase 10) */
+  listLibraryDocuments?(params?: {
+    view?: string;
+    folderId?: string;
+    categoryId?: string;
+    tag?: string;
+    fileExtension?: string;
+    query?: string;
+    page?: number;
+    size?: number;
+    sort?: string;
+    dir?: "asc" | "desc";
+  }): Promise<AdminPageResponse<LibraryDocumentSummary>>;
+  searchLibraryDocuments?(params: {
+    q?: string;
+    categoryId?: string;
+    folderId?: string;
+    fileExtension?: string;
+    page?: number;
+    size?: number;
+  }): Promise<AdminPageResponse<LibraryDocumentSummary>>;
+  importLibraryDocument?(
+    file: File,
+    opts?: {
+      displayName?: string;
+      description?: string;
+      folderId?: string;
+      categoryId?: string;
+      tags?: string[];
+      allowDuplicate?: boolean;
+    }
+  ): Promise<ImportDocumentOutcome>;
+  importLibraryDocumentFromInbox?(
+    inboxItemId: string,
+    opts?: { folderId?: string; categoryId?: string }
+  ): Promise<LibraryDocumentDetails>;
+  getLibraryDocumentDetails?(id: string, recordAccess?: boolean): Promise<LibraryDocumentDetails>;
+  updateLibraryDocumentMetadata?(
+    id: string,
+    payload: {
+      displayName?: string;
+      description?: string;
+      folderId?: string | null;
+      clearFolder?: boolean;
+      categoryId?: string | null;
+      clearCategory?: boolean;
+      tags?: string[];
+    }
+  ): Promise<LibraryDocumentDetails>;
+  deleteLibraryDocument?(id: string): Promise<void>;
+  archiveLibraryDocument?(id: string): Promise<LibraryDocumentDetails>;
+  restoreLibraryDocument?(id: string): Promise<LibraryDocumentDetails>;
+  starLibraryDocument?(id: string): Promise<LibraryDocumentDetails>;
+  unstarLibraryDocument?(id: string): Promise<LibraryDocumentDetails>;
+  getLibraryDocumentPreview?(id: string): Promise<LibraryDocumentPreviewMetadata>;
+  fetchLibraryDocumentBlobUrl?(id: string, versionId?: string): Promise<string>;
+  reprocessLibraryDocumentExtraction?(id: string): Promise<LibraryDocumentDetails>;
+  listLibraryDocumentVersions?(id: string): Promise<LibraryDocumentVersion[]>;
+  uploadLibraryDocumentVersion?(
+    id: string,
+    file: File,
+    changeNote?: string
+  ): Promise<LibraryDocumentDetails>;
+  restoreLibraryDocumentVersion?(id: string, versionId: string): Promise<LibraryDocumentDetails>;
+  listLibraryDocumentFolders?(includeArchived?: boolean): Promise<LibraryDocumentFolder[]>;
+  createLibraryDocumentFolder?(payload: {
+    name: string;
+    parentFolderId?: string | null;
+  }): Promise<LibraryDocumentFolder>;
+  updateLibraryDocumentFolder?(
+    id: string,
+    payload: { name?: string; archived?: boolean }
+  ): Promise<LibraryDocumentFolder>;
+  moveLibraryDocumentFolder?(
+    id: string,
+    parentFolderId: string | null
+  ): Promise<LibraryDocumentFolder>;
+  deleteLibraryDocumentFolder?(id: string): Promise<void>;
+  listLibraryDocumentCategories?(): Promise<LibraryDocumentCategory[]>;
+  createLibraryDocumentCategory?(name: string): Promise<LibraryDocumentCategory>;
+  updateLibraryDocumentCategory?(id: string, name: string): Promise<LibraryDocumentCategory>;
+  listLibraryDocumentReferences?(id: string): Promise<LibraryDocumentReference[]>;
+  addLibraryDocumentReference?(
+    id: string,
+    targetType: DocumentReferenceTargetType,
+    targetId: string
+  ): Promise<LibraryDocumentReference>;
+  deleteLibraryDocumentReference?(id: string, referenceId: string): Promise<void>;
+  getLibraryStorageOverview?(): Promise<LibraryStorageOverview>;
 }
 
 export interface DashboardDailySummary {
@@ -999,6 +1088,165 @@ export interface PersonalAdminOverview {
   overdueObligations: number;
   subscriptionCostSummaries: CurrencyCostSummary[];
   upcomingTimeline: ObligationTimelineItem[];
+}
+
+/* Documents & Personal Knowledge (Phase 10) */
+export type DocumentReferenceTargetType =
+  | "TASK"
+  | "COMMITMENT"
+  | "BILL"
+  | "SUBSCRIPTION"
+  | "INSURANCE"
+  | "WARRANTY"
+  | "EXPIRING_DOCUMENT"
+  | "INBOX_ITEM";
+
+export interface LibraryDocumentFolder {
+  id: string;
+  name: string;
+  parentFolderId: string | null;
+  documentCount: number;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LibraryDocumentCategory {
+  id: string;
+  name: string;
+  system: boolean;
+  documentCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LibraryDocumentVersion {
+  id: string;
+  documentId: string;
+  versionNumber: number;
+  originalFilename: string;
+  storageRef: string;
+  mimeType: string;
+  fileExtension: string;
+  fileSizeBytes: number;
+  sha256Checksum: string;
+  pageCount: number | null;
+  changeNote: string;
+  current: boolean;
+  createdAt: string;
+}
+
+export interface LibraryDocumentExtractionInfo {
+  documentId: string;
+  versionId: string | null;
+  status: "NOT_APPLICABLE" | "COMPLETED" | "NEEDS_OCR" | "FAILED";
+  method: "DIRECT_TEXT" | "PDFBOX_TEXT" | "TESSERACT_OCR" | "NONE";
+  extractedText: string;
+  extractedTextLength: number;
+  pageCount: number | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  extractedAt: string | null;
+  updatedAt: string;
+}
+
+export interface LibraryDocumentReference {
+  id: string;
+  documentId: string;
+  targetType: DocumentReferenceTargetType;
+  targetId: string;
+  targetLabel: string;
+  createdAt: string;
+}
+
+export interface LibraryDocumentAuditEntry {
+  id: string;
+  documentId: string;
+  action: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface LibraryDocumentSummary {
+  id: string;
+  displayName: string;
+  description: string;
+  folderId: string | null;
+  folderName: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  currentVersionId: string;
+  currentVersionNumber: number;
+  originalFilename: string;
+  mimeType: string;
+  fileExtension: string;
+  fileSizeBytes: number;
+  sha256Checksum: string;
+  pageCount: number | null;
+  sourceType: "IMPORT" | "INBOX" | "MANUAL";
+  sourceInboxItemId: string | null;
+  starred: boolean;
+  previewable: boolean;
+  extractionStatus: "NOT_APPLICABLE" | "COMPLETED" | "NEEDS_OCR" | "FAILED";
+  tags: string[];
+  referenceCount: number;
+  lastAccessedAt: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LibraryDocumentDetails {
+  summary: LibraryDocumentSummary;
+  extraction: LibraryDocumentExtractionInfo;
+  versions: LibraryDocumentVersion[];
+  references: LibraryDocumentReference[];
+  auditLog: LibraryDocumentAuditEntry[];
+}
+
+export interface ImportDocumentOutcome {
+  duplicateDetected: boolean;
+  existingDocument: LibraryDocumentSummary | null;
+  createdDocument: LibraryDocumentDetails | null;
+}
+
+export interface LibraryDocumentPreviewMetadata {
+  documentId: string;
+  displayName: string;
+  mimeType: string;
+  fileExtension: string;
+  fileSizeBytes: number;
+  pageCount: number | null;
+  previewable: boolean;
+  previewKind: "PDF" | "IMAGE" | "TEXT" | "UNSUPPORTED";
+  textContent: string | null;
+  extractedText: string;
+  importedAt: string;
+}
+
+export interface LibraryStorageOverview {
+  totalDocuments: number;
+  totalVersions: number;
+  totalStorageBytes: number;
+  activeDocuments: number;
+  archivedDocuments: number;
+  starredDocuments: number;
+  duplicateChecksumGroups: number;
+  duplicateExtraBytes: number;
+  logicalStorageLocation: string;
+  storageScopeNote: string;
+  byFileType: Array<{
+    fileExtension: string;
+    mimeType: string;
+    documentCount: number;
+    totalBytes: number;
+  }>;
+  byCategory: Array<{
+    categoryId: string;
+    categoryName: string;
+    documentCount: number;
+    totalBytes: number;
+  }>;
 }
 
 export interface TodayDashboardView {
@@ -1738,5 +1986,177 @@ export function createSystemApiClient(baseUrl: string, token: string): SystemApi
       );
       if (!resp.ok) throw await parseError(resp);
     },
+    /* Documents & Personal Knowledge (Phase 10) */
+    listLibraryDocuments: (params = {}) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      }
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<AdminPageResponse<LibraryDocumentSummary>>(`/api/v1/documents${s}`);
+    },
+    searchLibraryDocuments: (params) => {
+      const qs = new URLSearchParams();
+      if (params.q) qs.set("q", params.q);
+      if (params.categoryId) qs.set("categoryId", params.categoryId);
+      if (params.folderId) qs.set("folderId", params.folderId);
+      if (params.fileExtension) qs.set("fileExtension", params.fileExtension);
+      if (params.page !== undefined) qs.set("page", String(params.page));
+      if (params.size !== undefined) qs.set("size", String(params.size));
+      return requestJson<AdminPageResponse<LibraryDocumentSummary>>(
+        `/api/v1/documents/search?${qs.toString()}`
+      );
+    },
+    importLibraryDocument: (file, opts = {}) => {
+      const form = new FormData();
+      form.append("file", file);
+      const qs = new URLSearchParams();
+      if (opts.displayName) qs.set("displayName", opts.displayName);
+      if (opts.description) qs.set("description", opts.description);
+      if (opts.folderId) qs.set("folderId", opts.folderId);
+      if (opts.categoryId) qs.set("categoryId", opts.categoryId);
+      if (opts.allowDuplicate) qs.set("allowDuplicate", "true");
+      if (opts.tags) {
+        for (const t of opts.tags) qs.append("tags", t);
+      }
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<ImportDocumentOutcome>(`/api/v1/documents${s}`, {
+        method: "POST",
+        body: form,
+      });
+    },
+    importLibraryDocumentFromInbox: (inboxItemId, opts = {}) =>
+      requestJson<LibraryDocumentDetails>(
+        `/api/v1/documents/import-from-inbox/${encodeURIComponent(inboxItemId)}`,
+        { method: "POST", body: JSON.stringify(opts) }
+      ),
+    getLibraryDocumentDetails: (id, recordAccess = false) =>
+      requestJson<LibraryDocumentDetails>(
+        `/api/v1/documents/${encodeURIComponent(id)}?recordAccess=${recordAccess}`
+      ),
+    updateLibraryDocumentMetadata: (id, payload) =>
+      requestJson<LibraryDocumentDetails>(`/api/v1/documents/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    deleteLibraryDocument: async (id) => {
+      const resp = await fetch(`${normalizedBase}/api/v1/documents/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { "X-DayFlow-Token": token },
+        credentials: "omit",
+      });
+      if (!resp.ok) throw await parseError(resp);
+    },
+    archiveLibraryDocument: (id) =>
+      requestJson<LibraryDocumentDetails>(
+        `/api/v1/documents/${encodeURIComponent(id)}/archive`,
+        { method: "POST" }
+      ),
+    restoreLibraryDocument: (id) =>
+      requestJson<LibraryDocumentDetails>(
+        `/api/v1/documents/${encodeURIComponent(id)}/restore`,
+        { method: "POST" }
+      ),
+    starLibraryDocument: (id) =>
+      requestJson<LibraryDocumentDetails>(`/api/v1/documents/${encodeURIComponent(id)}/star`, {
+        method: "POST",
+      }),
+    unstarLibraryDocument: (id) =>
+      requestJson<LibraryDocumentDetails>(`/api/v1/documents/${encodeURIComponent(id)}/star`, {
+        method: "DELETE",
+      }),
+    getLibraryDocumentPreview: (id) =>
+      requestJson<LibraryDocumentPreviewMetadata>(
+        `/api/v1/documents/${encodeURIComponent(id)}/preview`
+      ),
+    fetchLibraryDocumentBlobUrl: async (id, versionId) => {
+      const qs = versionId ? `?versionId=${encodeURIComponent(versionId)}` : "";
+      const resp = await fetch(
+        `${normalizedBase}/api/v1/documents/${encodeURIComponent(id)}/content${qs}`,
+        { headers: { "X-DayFlow-Token": token }, credentials: "omit" }
+      );
+      if (!resp.ok) throw await parseError(resp);
+      const blob = await resp.blob();
+      return URL.createObjectURL(blob);
+    },
+    reprocessLibraryDocumentExtraction: (id) =>
+      requestJson<LibraryDocumentDetails>(
+        `/api/v1/documents/${encodeURIComponent(id)}/extract`,
+        { method: "POST" }
+      ),
+    listLibraryDocumentVersions: (id) =>
+      requestJson<LibraryDocumentVersion[]>(
+        `/api/v1/documents/${encodeURIComponent(id)}/versions`
+      ),
+    uploadLibraryDocumentVersion: (id, file, changeNote) => {
+      const form = new FormData();
+      form.append("file", file);
+      const qs = changeNote ? `?changeNote=${encodeURIComponent(changeNote)}` : "";
+      return requestJson<LibraryDocumentDetails>(
+        `/api/v1/documents/${encodeURIComponent(id)}/versions${qs}`,
+        { method: "POST", body: form }
+      );
+    },
+    restoreLibraryDocumentVersion: (id, versionId) =>
+      requestJson<LibraryDocumentDetails>(
+        `/api/v1/documents/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/restore`,
+        { method: "POST" }
+      ),
+    listLibraryDocumentFolders: (includeArchived = false) =>
+      requestJson<LibraryDocumentFolder[]>(
+        `/api/v1/documents/folders?includeArchived=${includeArchived}`
+      ),
+    createLibraryDocumentFolder: (payload) =>
+      requestJson<LibraryDocumentFolder>("/api/v1/documents/folders", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateLibraryDocumentFolder: (id, payload) =>
+      requestJson<LibraryDocumentFolder>(
+        `/api/v1/documents/folders/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify(payload) }
+      ),
+    moveLibraryDocumentFolder: (id, parentFolderId) =>
+      requestJson<LibraryDocumentFolder>(
+        `/api/v1/documents/folders/${encodeURIComponent(id)}/move`,
+        { method: "POST", body: JSON.stringify({ parentFolderId }) }
+      ),
+    deleteLibraryDocumentFolder: async (id) => {
+      const resp = await fetch(
+        `${normalizedBase}/api/v1/documents/folders/${encodeURIComponent(id)}`,
+        { method: "DELETE", headers: { "X-DayFlow-Token": token }, credentials: "omit" }
+      );
+      if (!resp.ok) throw await parseError(resp);
+    },
+    listLibraryDocumentCategories: () =>
+      requestJson<LibraryDocumentCategory[]>("/api/v1/documents/categories"),
+    createLibraryDocumentCategory: (name) =>
+      requestJson<LibraryDocumentCategory>("/api/v1/documents/categories", {
+        method: "POST",
+        body: JSON.stringify({ name }),
+      }),
+    updateLibraryDocumentCategory: (id, name) =>
+      requestJson<LibraryDocumentCategory>(
+        `/api/v1/documents/categories/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify({ name }) }
+      ),
+    listLibraryDocumentReferences: (id) =>
+      requestJson<LibraryDocumentReference[]>(
+        `/api/v1/documents/${encodeURIComponent(id)}/references`
+      ),
+    addLibraryDocumentReference: (id, targetType, targetId) =>
+      requestJson<LibraryDocumentReference>(
+        `/api/v1/documents/${encodeURIComponent(id)}/references`,
+        { method: "POST", body: JSON.stringify({ targetType, targetId }) }
+      ),
+    deleteLibraryDocumentReference: async (id, referenceId) => {
+      const resp = await fetch(
+        `${normalizedBase}/api/v1/documents/${encodeURIComponent(id)}/references/${encodeURIComponent(referenceId)}`,
+        { method: "DELETE", headers: { "X-DayFlow-Token": token }, credentials: "omit" }
+      );
+      if (!resp.ok) throw await parseError(resp);
+    },
+    getLibraryStorageOverview: () =>
+      requestJson<LibraryStorageOverview>("/api/v1/documents/storage"),
   };
 }

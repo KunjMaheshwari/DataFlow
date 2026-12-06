@@ -230,3 +230,10 @@ Independent of binary backups, users can export their entire workspace to a plai
 
 - **Role:** Local-first tracking for bills, bill payment history, recurring subscriptions, insurance policies, product warranties, and expiring documents.
 - **Module Boundaries:** `personaladmin` uses `Commitments` (`CommitmentService`), `Reminders` (`ReminderService`), `System` (`SettingsService`), and `Tasks` (`RecurrenceFrequency`) solely through domain/application APIs; `dashboard` reads `PersonalAdminService.getOverview(...)` for `PersonalAdminSnapshot`. Cross-module `infrastructure` access is blocked by `ModuleBoundaryArchTest`.
+
+---
+
+## 7. Phase 10 Documents Module (`com.dayflow.zero.documents`)
+
+- **Role:** Persistent local document library with folders, categories, normalized tags, immutable version history, offline previews, FTS5 search, and cross-module relationships.
+- **Module Boundaries:** `documents` reuses `InboxService.extractFile(...)` and validates cross-module links via `TaskService`, `CommitmentService`, `PersonalAdminService`, and `InboxService` application interfaces. Cross-module `infrastructure` access is blocked by `ModuleBoundaryArchTest`.

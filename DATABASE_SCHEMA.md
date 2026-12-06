@@ -273,3 +273,18 @@ Key secondary indexes defined in `V1__init_schema.sql`:
 | `admin_insurance_policies` | Insurance policies (`coverage_type`, `premium_minor`, `start_date`, `expiration_date`) | `attachment_id -> attachments(id)`, `linked_commitment_id`, `linked_reminder_id`; `idx_admin_insurance_expiration` |
 | `admin_warranties` | Product warranties (`purchase_date`, `warranty_start_date`, `warranty_expiration_date`) | `attachment_id -> attachments(id)`, `linked_reminder_id -> reminders(id)`; `idx_admin_warranties_expiration` |
 | `admin_expiring_documents` | Expiring documents (`document_category`, `issue_date`, `expiration_date`) | `attachment_id -> attachments(id)`, `linked_reminder_id -> reminders(id)`; `idx_admin_documents_expiration` |
+
+---
+
+## 6. Phase 10 Tables (`V7__documents_knowledge.sql`)
+
+| Table | Purpose | Key Indexes & Foreign Keys |
+| :--- | :--- | :--- |
+| `document_folders` | Hierarchical document folders | `parent_folder_id -> document_folders(id) ON DELETE RESTRICT`; `idx_document_folders_parent` |
+| `document_categories` | 11 seeded system categories + custom categories | `UNIQUE COLLATE NOCASE` on `name` |
+| `documents` | Persistent library document metadata (`display_name`, `is_starred`, `archived_at`) | `folder_id`, `category_id`, `source_inbox_item_id`; `idx_documents_folder`, `idx_documents_starred`, `idx_documents_recent` |
+| `document_versions` | Immutable document version blobs (`storage_ref`, `sha256_checksum`, `file_size_bytes`) | `document_id -> documents(id) ON DELETE CASCADE`; `idx_doc_versions_sha256` |
+| `document_tags` / `document_tag_assignments` | Normalized many-to-many document tags | `document_id`, `tag_id` |
+| `document_extraction_metadata` | Extracted text, status, method, page count | `document_id -> documents(id) ON DELETE CASCADE` |
+| `document_references` | Cross-module links (`TASK`, `COMMITMENT`, `BILL`, `SUBSCRIPTION`, `INSURANCE`, `WARRANTY`, `EXPIRING_DOCUMENT`, `INBOX_ITEM`) | `UNIQUE(document_id, target_type, target_id)`; `idx_doc_refs_target` |
+| `document_audit_log` | Lightweight metadata & version audit trail | `idx_doc_audit_doc` |

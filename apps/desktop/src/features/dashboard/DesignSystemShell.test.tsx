@@ -75,7 +75,7 @@ describe("Phase 2 Design System & Desktop Application UI", () => {
     expect(screen.getByText("Smart Inbox")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /^Documents/i }));
-    expect(screen.getByText(/Documents module is planned for Phase 9–10/i)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Documents" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /^Settings$/i }));
     expect(screen.getByRole("button", { name: /^Profile$/i })).toBeTruthy();

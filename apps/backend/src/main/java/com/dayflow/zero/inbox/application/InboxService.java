@@ -7,20 +7,24 @@ import com.dayflow.zero.common.TimeAndIdConfiguration;
 import com.dayflow.zero.common.pagination.Pagination;
 import com.dayflow.zero.inbox.domain.CaptureType;
 import com.dayflow.zero.inbox.domain.ExtractionMethod;
+import com.dayflow.zero.inbox.domain.ExtractionResult;
 import com.dayflow.zero.inbox.domain.InboxItem;
 import com.dayflow.zero.inbox.domain.InboxOverview;
 import com.dayflow.zero.inbox.domain.ProcessingStatus;
+import com.dayflow.zero.inbox.infrastructure.DocumentExtractionEngine;
 import com.dayflow.zero.inbox.infrastructure.InboxFileStorageAdapter;
 import com.dayflow.zero.inbox.infrastructure.InboxProcessingExecutor;
 import com.dayflow.zero.inbox.infrastructure.InboxRepository;
 import com.dayflow.zero.inbox.infrastructure.TesseractOcrAdapter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,19 +53,31 @@ public class InboxService {
     private final InboxFileStorageAdapter storageAdapter;
     private final InboxProcessingExecutor processingExecutor;
     private final TesseractOcrAdapter ocrAdapter;
+    private final DocumentExtractionEngine extractionEngine;
     private final Clock clock;
 
+    @Autowired
     public InboxService(
             InboxRepository repository,
             InboxFileStorageAdapter storageAdapter,
             InboxProcessingExecutor processingExecutor,
             TesseractOcrAdapter ocrAdapter,
+            DocumentExtractionEngine extractionEngine,
             Clock clock) {
         this.repository = repository;
         this.storageAdapter = storageAdapter;
         this.processingExecutor = processingExecutor;
         this.ocrAdapter = ocrAdapter;
+        this.extractionEngine = extractionEngine;
         this.clock = clock;
+    }
+
+    /**
+     * Application-layer extraction hook so Documents reuses Smart Inbox's PDFBox/Tesseract
+     * extraction pipeline without violating module infrastructure boundaries.
+     */
+    public ExtractionResult extractFile(CaptureType captureType, Path filePath) {
+        return extractionEngine.extract(captureType, filePath);
     }
 
     /**

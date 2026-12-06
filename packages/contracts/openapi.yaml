@@ -1525,6 +1525,389 @@ paths:
         "204":
           description: Deleted expiring document
 
+  /api/v1/documents:
+    get:
+      operationId: listDocuments
+      tags: [documents]
+      summary: List library documents with view filters (all, recent, starred, archived, folder, category, tag, fileType), sorting, and pagination
+      responses:
+        "200":
+          description: Paged list of document summaries
+    post:
+      operationId: importDocument
+      tags: [documents]
+      summary: Import a document file (PDF, PNG, JPEG, WEBP, TXT) with signature validation, SHA-256 duplicate detection, and local extraction
+      responses:
+        "201":
+          description: Imported document or duplicate detection outcome
+
+  /api/v1/documents/import-from-inbox/{inboxItemId}:
+    post:
+      operationId: importDocumentFromInbox
+      tags: [documents]
+      summary: Promote/link an existing Smart Inbox item into the persistent Documents library
+      parameters:
+        - name: inboxItemId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Created library document
+
+  /api/v1/documents/search:
+    get:
+      operationId: searchDocuments
+      tags: [documents]
+      summary: Full-text SQLite FTS5 search across document names, descriptions, categories, folders, tags, and extracted text
+      responses:
+        "200":
+          description: Ranked search results
+
+  /api/v1/documents/storage:
+    get:
+      operationId: getDocumentsStorageOverview
+      tags: [documents]
+      summary: Persisted storage overview by file type, category, archived/starred counts, and duplicate stats
+      responses:
+        "200":
+          description: Storage overview
+
+  /api/v1/documents/folders:
+    get:
+      operationId: listDocumentFolders
+      tags: [documents]
+      summary: List document folders
+      responses:
+        "200":
+          description: List of folders
+    post:
+      operationId: createDocumentFolder
+      tags: [documents]
+      summary: Create a document folder
+      responses:
+        "201":
+          description: Created folder
+
+  /api/v1/documents/folders/{id}:
+    patch:
+      operationId: updateDocumentFolder
+      tags: [documents]
+      summary: Rename or archive a folder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated folder
+    delete:
+      operationId: deleteDocumentFolder
+      tags: [documents]
+      summary: Delete an empty folder (returns 409 Conflict if folder contains documents or child folders)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted folder
+
+  /api/v1/documents/folders/{id}/move:
+    post:
+      operationId: moveDocumentFolder
+      tags: [documents]
+      summary: Move a folder to a new parent folder with cycle prevention
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Moved folder
+
+  /api/v1/documents/categories:
+    get:
+      operationId: listDocumentCategories
+      tags: [documents]
+      summary: List seeded and custom document categories
+      responses:
+        "200":
+          description: List of categories
+    post:
+      operationId: createDocumentCategory
+      tags: [documents]
+      summary: Create a custom document category
+      responses:
+        "201":
+          description: Created category
+
+  /api/v1/documents/categories/{id}:
+    patch:
+      operationId: updateDocumentCategory
+      tags: [documents]
+      summary: Rename a custom document category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated category
+
+  /api/v1/documents/{id}:
+    get:
+      operationId: getDocumentDetails
+      tags: [documents]
+      summary: Get full document metadata, current version, extraction status, tags, references, and audit log
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Document details
+    patch:
+      operationId: updateDocumentMetadata
+      tags: [documents]
+      summary: Edit user metadata (displayName, description, categoryId, folderId, tags) without altering stored file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated document details
+    delete:
+      operationId: deleteDocument
+      tags: [documents]
+      summary: Permanently delete a document and clean up unreferenced vault blobs
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted document
+
+  /api/v1/documents/{id}/archive:
+    post:
+      operationId: archiveDocument
+      tags: [documents]
+      summary: Archive a document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Archived document
+
+  /api/v1/documents/{id}/restore:
+    post:
+      operationId: restoreDocument
+      tags: [documents]
+      summary: Restore an archived document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Restored document
+
+  /api/v1/documents/{id}/star:
+    post:
+      operationId: starDocument
+      tags: [documents]
+      summary: Star a document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Starred document
+    delete:
+      operationId: unstarDocument
+      tags: [documents]
+      summary: Unstar a document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Unstarred document
+
+  /api/v1/documents/{id}/content:
+    get:
+      operationId: getDocumentContent
+      tags: [documents]
+      summary: Stream authenticated document content bytes (supports optional versionId query parameter)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: versionId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Binary document content with nosniff header
+
+  /api/v1/documents/{id}/preview:
+    get:
+      operationId: getDocumentPreview
+      tags: [documents]
+      summary: Retrieve safe preview metadata and/or content stream
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Preview payload
+
+  /api/v1/documents/{id}/extract:
+    post:
+      operationId: reprocessDocumentExtraction
+      tags: [documents]
+      summary: Re-run local PDFBox / Tesseract extraction for the current document version
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated document details
+
+  /api/v1/documents/{id}/versions:
+    get:
+      operationId: listDocumentVersions
+      tags: [documents]
+      summary: List immutable versions for a document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Version history
+    post:
+      operationId: uploadDocumentVersion
+      tags: [documents]
+      summary: Upload a new immutable version without overwriting historical files
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Created version
+
+  /api/v1/documents/{id}/versions/{versionId}/restore:
+    post:
+      operationId: restoreDocumentVersion
+      tags: [documents]
+      summary: Restore an earlier version as current
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: versionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated document details
+
+  /api/v1/documents/{id}/references:
+    get:
+      operationId: listDocumentReferences
+      tags: [documents]
+      summary: List cross-module references linked to this document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Linked references
+    post:
+      operationId: addDocumentReference
+      tags: [documents]
+      summary: Link this document to a task, commitment, bill, subscription, insurance policy, warranty, expiring document, or inbox item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Created reference
+
+  /api/v1/documents/{id}/references/{referenceId}:
+    delete:
+      operationId: deleteDocumentReference
+      tags: [documents]
+      summary: Remove a cross-module reference without deleting the document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: referenceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Removed reference
+
 components:
   securitySchemes:
     SessionTokenAuth:

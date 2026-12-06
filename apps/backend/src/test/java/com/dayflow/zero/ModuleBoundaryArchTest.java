@@ -119,4 +119,9 @@ class ModuleBoundaryArchTest {
     static final ArchRule personalAdminInfrastructureMustNotBeAccessedAcrossModules = noClasses()
             .that().resideOutsideOfPackage("..personaladmin..")
             .should().dependOnClassesThat().resideInAPackage("..personaladmin.infrastructure..");
+
+    @ArchTest
+    static final ArchRule documentsInfrastructureMustNotBeAccessedAcrossModules = noClasses()
+            .that().resideOutsideOfPackage("..documents..")
+            .should().dependOnClassesThat().resideInAPackage("..documents.infrastructure..");
 }

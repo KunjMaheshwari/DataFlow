@@ -59,3 +59,4 @@ Licensed under the [Apache License, Version 2.0](./LICENSE).
 - **Phases 5–7:** Smart Inbox & Universal Capture (PDFBox/Tesseract), Tasks & Personal Commitments with timezone-aware recurrence, Unified Calendar & Intelligent Reminder Engine.
 - **Phase 8:** Dashboard & Productivity Overview command center.
 - **Phase 9:** Personal Admin & Financial Obligations (Overview, Bills & Payment History, Subscriptions with per-currency monthly/annual equivalents, Insurance, Warranties, and Expiring Documents) integrated with Commitments, Reminders, and Dashboard.
+- **Phase 10:** Documents & Personal Knowledge Management (local vault library, folders, categories, tags, immutable version history, offline PDF/image/text previews, FTS5 search, cross-module links, and Storage Overview).
