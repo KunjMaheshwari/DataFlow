@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   BackendProvider,
   useBackendRuntime,
@@ -6,7 +6,7 @@ import {
 } from "@/features/runtime/BackendProvider";
 import { ThemeProvider } from "@/features/theme/ThemeProvider";
 import { SettingsProvider } from "@/features/settings/SettingsProvider";
-import { ToastProvider, ErrorState, LoadingState } from "@/components/feedback/Feedback";
+import { ToastProvider, ErrorState, LoadingState, useToast } from "@/components/feedback/Feedback";
 import { AppShell } from "@/components/layout/AppShell";
 import { HomeDashboard } from "@/features/dashboard/HomeDashboard";
 import { InboxView } from "@/features/inbox/InboxView";
@@ -14,6 +14,7 @@ import { TasksView } from "@/features/tasks/TasksView";
 import { CommitmentsView } from "@/features/commitments/CommitmentsView";
 import { CalendarView } from "@/features/calendar/CalendarView";
 import { ReminderProvider, useReminders } from "@/features/reminders/ReminderProvider";
+import { UpdaterProvider } from "@/features/updater/UpdaterProvider";
 import { NotificationCenterDrawer } from "@/features/reminders/NotificationCenterDrawer";
 import { DocumentsView } from "@/features/documents/DocumentsView";
 import { PersonalAdminView } from "@/features/personal-admin/PersonalAdminView";
@@ -166,17 +167,43 @@ export interface AppProps {
   clientFactory?: (baseUrl: string, token: string) => SystemApiClient;
 }
 
+function UpdaterToastBridge({ children }: { children: ReactNode }) {
+  const { notify } = useToast();
+  return (
+    <UpdaterProvider
+      onUpdateAvailable={(info) =>
+        notify({
+          tone: "info",
+          title: `Update v${info.version} available`,
+          description: "Open Settings → About to review release notes and install when ready.",
+        })
+      }
+      onUpdateReadyToRestart={(info) =>
+        notify({
+          tone: "success",
+          title: `Update v${info.version} ready to apply`,
+          description: "Open Settings → About and restart whenever you are ready.",
+        })
+      }
+    >
+      {children}
+    </UpdaterProvider>
+  );
+}
+
 export default function App({ transport, clientFactory }: AppProps = {}) {
   return (
     <ThemeProvider>
       <ToastProvider>
-        <BackendProvider transport={transport} clientFactory={clientFactory}>
-          <SettingsProvider>
-            <ReminderProvider>
-              <ConnectedApp />
-            </ReminderProvider>
-          </SettingsProvider>
-        </BackendProvider>
+        <UpdaterToastBridge>
+          <BackendProvider transport={transport} clientFactory={clientFactory}>
+            <SettingsProvider>
+              <ReminderProvider>
+                <ConnectedApp />
+              </ReminderProvider>
+            </SettingsProvider>
+          </BackendProvider>
+        </UpdaterToastBridge>
       </ToastProvider>
     </ThemeProvider>
   );

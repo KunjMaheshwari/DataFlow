@@ -14,39 +14,59 @@ export interface TooltipProps {
   children: ReactNode;
   side?: "top" | "right" | "bottom";
   disabled?: boolean;
+  className?: string;
 }
 
-export function Tooltip({ content, children, side = "top", disabled }: TooltipProps) {
+export function Tooltip({ content, children, side = "top", disabled, className }: TooltipProps) {
   const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLSpanElement>(null);
+
+  const show = () => {
+    const el = triggerRef.current;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      if (side === "right") {
+        setCoords({ top: rect.top + rect.height / 2, left: rect.right + 8 });
+      } else if (side === "bottom") {
+        setCoords({ top: rect.bottom + 6, left: rect.left + rect.width / 2 });
+      } else {
+        setCoords({ top: rect.top - 6, left: rect.left + rect.width / 2 });
+      }
+    }
+    setOpen(true);
+  };
 
   if (disabled) {
     return <>{children}</>;
   }
 
-  const posClass =
+  const transformClass =
     side === "right"
-      ? "left-full top-1/2 -translate-y-1/2 ml-2"
+      ? "-translate-y-1/2"
       : side === "bottom"
-        ? "top-full left-1/2 -translate-x-1/2 mt-1.5"
-        : "bottom-full left-1/2 -translate-x-1/2 mb-1.5";
+        ? "-translate-x-1/2"
+        : "-translate-x-1/2 -translate-y-full";
 
   return (
     <span
-      className="relative inline-flex"
-      onMouseEnter={() => setOpen(true)}
+      ref={triggerRef}
+      className={cn("relative inline-flex", className)}
+      onMouseEnter={show}
       onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
+      onFocus={show}
       onBlur={() => setOpen(false)}
     >
       {children}
-      {open && (
+      {open && coords && (
         <span
           role="tooltip"
+          style={{ top: coords.top, left: coords.left }}
           className={cn(
-            "pointer-events-none absolute z-50 whitespace-nowrap px-2 py-1 text-[11px] font-medium",
+            "pointer-events-none fixed z-[100] whitespace-nowrap px-2.5 py-1 text-[11px] font-medium",
             "bg-[var(--text-primary)] text-[var(--text-inverse)] rounded-[var(--radius-sm)] shadow-[var(--shadow-sm)]",
             "df-animate-fade",
-            posClass
+            transformClass
           )}
         >
           {content}
@@ -181,7 +201,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 bg-[var(--bg-overlay)] df-animate-fade"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--bg-overlay)] df-animate-fade"
       onMouseDown={(ev) => {
         if (ev.target === ev.currentTarget) onClose();
       }}
@@ -191,12 +211,12 @@ export function Dialog({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "w-full bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-[var(--radius-xl)] shadow-[var(--shadow-lg)] overflow-hidden df-animate-dialog",
+          "w-full max-h-[88vh] flex flex-col bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-[var(--radius-xl)] shadow-[var(--shadow-lg)] overflow-hidden df-animate-dialog",
           maxWidthClass
         )}
       >
         {!hideHeader && (
-          <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3 border-b border-[var(--border-subtle)]">
+          <div className="shrink-0 flex items-start justify-between gap-4 px-5 pt-4 pb-3 border-b border-[var(--border-subtle)]">
             <div className="min-w-0">
               <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                 {title}
@@ -210,9 +230,9 @@ export function Dialog({
             </IconButton>
           </div>
         )}
-        <div>{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2 px-5 py-3 bg-[var(--bg-secondary)] border-t border-[var(--border-subtle)]">
+          <div className="shrink-0 flex items-center justify-end gap-2 px-5 py-3 bg-[var(--bg-secondary)] border-t border-[var(--border-subtle)]">
             {footer}
           </div>
         )}

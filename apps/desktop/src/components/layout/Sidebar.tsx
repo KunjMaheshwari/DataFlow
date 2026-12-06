@@ -23,13 +23,19 @@ export function NavItem({ item, active, collapsed, onSelect }: NavItemProps) {
     <button
       type="button"
       onClick={() => onSelect(item.id)}
+      aria-label={collapsed ? item.label : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative w-full flex items-center gap-2.5 h-[32px] px-2.5 rounded-[var(--radius-md)] text-[13px] font-medium",
+        "group relative flex items-center rounded-[var(--radius-md)] text-[13px] font-medium",
         "transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
-        collapsed && "justify-center px-0",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+        collapsed
+          ? "w-10 h-10 justify-center p-0 gap-0 mx-auto"
+          : "w-full h-[34px] px-2.5 gap-2.5",
         active
-          ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
+          ? collapsed
+            ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-inset ring-[var(--accent-border)]"
+            : "bg-[var(--bg-active)] text-[var(--text-primary)]"
           : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
       )}
     >
@@ -40,7 +46,7 @@ export function NavItem({ item, active, collapsed, onSelect }: NavItemProps) {
         />
       )}
       <Icon
-        size={16}
+        size={collapsed ? 18 : 16}
         strokeWidth={active ? 2 : 1.75}
         className={cn(
           "shrink-0 transition-colors",
@@ -62,7 +68,7 @@ export function NavItem({ item, active, collapsed, onSelect }: NavItemProps) {
 
   if (collapsed) {
     return (
-      <Tooltip content={item.label} side="right">
+      <Tooltip content={item.label} side="right" className="w-full flex justify-center">
         {button}
       </Tooltip>
     );
@@ -106,30 +112,43 @@ export function Sidebar({
       {/* Brand Row */}
       <div
         className={cn(
-          "h-[var(--header-height)] flex items-center border-b border-[var(--border-subtle)] px-3",
-          collapsed ? "justify-center" : "justify-between"
+          "shrink-0 border-b border-[var(--border-subtle)] flex items-center",
+          collapsed
+            ? "flex-col justify-center gap-2 py-3 px-2"
+            : "h-[var(--header-height)] justify-between gap-2 px-3"
         )}
       >
-        {!collapsed && (
-          <div className="flex items-center gap-2 min-w-0">
-            <img
-              src="/app-icon.png"
-              alt=""
-              aria-hidden="true"
-              className="h-6 w-6 rounded-[6px] object-cover shrink-0 shadow-[var(--shadow-xs)]"
-            />
+        <div
+          className={cn(
+            "flex items-center min-w-0",
+            collapsed ? "justify-center" : "gap-2.5"
+          )}
+        >
+          <img
+            src="/app-icon.png"
+            alt="Kunj’s Productivity App"
+            className={cn(
+              "aspect-square rounded-[8px] object-contain shrink-0 shadow-[var(--shadow-xs)]",
+              collapsed ? "h-8 w-8" : "h-8 w-8"
+            )}
+          />
+          {!collapsed && (
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] truncate leading-none">
+              <p className="text-[13px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] truncate leading-tight">
                 Kunj’s Productivity App
               </p>
               <p className="text-[10px] text-[var(--text-muted)] truncate mt-0.5 leading-none">
                 Local-first
               </p>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        <Tooltip content={collapsed ? "Expand sidebar (⌘\\)" : "Collapse sidebar (⌘\\)"} side="right">
+        <Tooltip
+          content={collapsed ? "Expand sidebar (⌘\\)" : "Collapse sidebar (⌘\\)"}
+          side="right"
+          className={collapsed ? "w-full flex justify-center" : undefined}
+        >
           <IconButton
             label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             size="xs"
@@ -141,12 +160,27 @@ export function Sidebar({
       </div>
 
       {/* Grouped Navigation */}
-      <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-4">
-        {GROUPS.map((group) => {
+      <nav
+        className={cn(
+          "flex-1 min-h-0 overflow-y-auto overscroll-contain py-3",
+          collapsed ? "px-0 space-y-1.5" : "px-2 space-y-4"
+        )}
+      >
+        {GROUPS.map((group, groupIdx) => {
           const items = NAV_DESTINATIONS.filter((d) => d.group === group.id);
           return (
-            <div key={group.id} className="space-y-0.5">
-              {!collapsed && (
+            <div
+              key={group.id}
+              className={cn(collapsed ? "flex flex-col items-center gap-1" : "space-y-0.5")}
+            >
+              {collapsed ? (
+                groupIdx > 0 && (
+                  <div
+                    aria-hidden="true"
+                    className="w-6 h-px bg-[var(--border-subtle)] my-1.5"
+                  />
+                )
+              ) : (
                 <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
                   {group.label}
                 </p>
@@ -166,7 +200,12 @@ export function Sidebar({
       </nav>
 
       {/* Bottom System Section + Live Local Engine Status */}
-      <div className="px-2 py-2.5 border-t border-[var(--border-subtle)] space-y-1.5">
+      <div
+        className={cn(
+          "shrink-0 py-2.5 border-t border-[var(--border-subtle)] flex flex-col",
+          collapsed ? "items-center px-0 gap-2" : "px-2 gap-1.5"
+        )}
+      >
         <NavItem
           item={settingsItem}
           active={activeRoute === "settings"}
@@ -176,12 +215,12 @@ export function Sidebar({
 
         <div
           className={cn(
-            "flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]",
-            collapsed && "justify-center px-0"
+            "flex items-center rounded-[var(--radius-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]",
+            collapsed ? "w-10 h-8 justify-center p-0" : "gap-2 px-2.5 py-1.5"
           )}
           title={
             runtime.phase === "ready"
-              ? `Local engine online (v${runtime.health?.version ?? "0.1.0"})`
+              ? `Local engine online (v${runtime.health?.version ?? "1.0.0"})`
               : `Local engine status: ${runtime.phase}`
           }
         >

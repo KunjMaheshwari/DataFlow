@@ -51,5 +51,15 @@
         "installMode": "currentUser"
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "active": true,
+      "dialog": false,
+      "endpoints": [
+        "https://github.com/KunjMaheshwari/DataFlow/releases/latest/download/latest.json"
+      ],
+      "pubkey": ""
+    }
   }
 }

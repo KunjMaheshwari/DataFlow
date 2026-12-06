@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { useSettings } from "@/features/settings/SettingsProvider";
@@ -26,6 +26,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const { settings, updateCategory } = useSettings();
+  const mainScrollRef = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
@@ -79,6 +80,13 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onOpenQuickCapture, onOpenSearch, toggleCollapse]);
 
+  // Reset main scroll position when switching top-level routes
+  useEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
+  }, [activeRoute]);
+
   return (
     <div className="h-screen w-screen overflow-hidden flex bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <Sidebar
@@ -87,7 +95,7 @@ export function AppShell({
         onSelectRoute={onSelectRoute}
         onToggleCollapse={toggleCollapse}
       />
-      <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden">
         <Header
           activeRoute={activeRoute}
           onOpenSearch={onOpenSearch}
@@ -96,8 +104,12 @@ export function AppShell({
           unreadNotificationCount={unreadNotificationCount}
           onSelectRoute={onSelectRoute}
         />
-        <main className="flex-1 overflow-y-auto overflow-x-hidden">
-          <div className="mx-auto w-full max-w-[var(--content-max-width)] px-6 py-6">
+        <main
+          ref={mainScrollRef}
+          id="app-main-scroll"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain scroll-smooth"
+        >
+          <div className="mx-auto w-full max-w-[var(--content-max-width)] px-6 pt-6 pb-12">
             {children}
           </div>
         </main>

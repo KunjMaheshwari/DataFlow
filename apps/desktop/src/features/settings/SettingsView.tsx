@@ -25,6 +25,7 @@ import { useSettings } from "@/features/settings/SettingsProvider";
 import { useReminders } from "@/features/reminders/ReminderProvider";
 import { ProfileSection } from "@/features/settings/ProfileSection";
 import { BackupRecoverySection } from "@/features/settings/BackupRecoverySection";
+import { UpdateApplicationSection } from "@/features/settings/UpdateApplicationSection";
 import type {
   AccentColor,
   AiConnectionTestResponse,
@@ -114,6 +115,13 @@ export function SettingsView() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [aiTesting, setAiTesting] = useState(false);
   const [aiTestResult, setAiTestResult] = useState<AiConnectionTestResponse | null>(null);
+
+  useEffect(() => {
+    const mainEl = document.getElementById("app-main-scroll");
+    if (mainEl) {
+      mainEl.scrollTop = 0;
+    }
+  }, [section]);
 
   const draftAi: AiSettings = draft.ai ?? DEFAULT_APPLICATION_SETTINGS.ai!;
   const savedAi: AiSettings = settings.ai ?? DEFAULT_APPLICATION_SETTINGS.ai!;
@@ -317,11 +325,11 @@ export function SettingsView() {
       ) : error && !hydrated ? (
         <ErrorState title="Could not load settings" message={error} onRetry={() => void refresh()} />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-          {/* Settings Internal Sidebar Navigation */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start pb-6">
+          {/* Settings Internal Sidebar Navigation (sticky so it stays accessible while scrolling long sections) */}
           <nav
             aria-label="Settings sections"
-            className="md:col-span-3 flex md:flex-col gap-1 overflow-x-auto pb-1 md:pb-0"
+            className="md:col-span-3 md:sticky md:top-0 md:self-start md:max-h-[calc(100vh-var(--header-height)-3rem)] md:overflow-y-auto flex md:flex-col gap-1 overflow-x-auto pb-1 md:pb-2"
           >
             {SECTIONS.map((item) => {
               const Icon = item.icon;
@@ -1307,23 +1315,27 @@ export function SettingsView() {
             )}
 
             {section === "about" && (
-              <Card padding="md" className="max-w-2xl space-y-3">
-                <SectionHeader title="About Kunj’s Productivity App" />
-                <p className="text-[13px] text-[var(--text-primary)] font-medium">
-                  Your life, organized. Your data, yours. Forever free.
-                </p>
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                  Kunj’s Productivity App is an open-source (Apache-2.0), local-first, offline-first personal
-                  productivity desktop application built with Tauri 2, React, TypeScript, Java 21,
-                  Spring Boot, and SQLite. Zero accounts, zero telemetry, and zero mandatory cloud
-                  services.
-                </p>
-                <div className="pt-2 flex flex-wrap gap-2">
-                  <Badge tone="neutral">App v{runtime.health?.version ?? "0.1.0"}</Badge>
-                  <Badge tone="neutral">Schema v{runtime.health?.dbSchemaVersion ?? "2"}</Badge>
-                  <Badge tone="success">Apache-2.0 Open Source</Badge>
-                </div>
-              </Card>
+              <div className="space-y-4">
+                <Card padding="md" className="max-w-2xl space-y-3">
+                  <SectionHeader title="About Kunj’s Productivity App" />
+                  <p className="text-[13px] text-[var(--text-primary)] font-medium">
+                    Your life, organized. Your data, yours. Forever free.
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Kunj’s Productivity App is an open-source (Apache-2.0), local-first, offline-first personal
+                    productivity desktop application built with Tauri 2, React, TypeScript, Java 21,
+                    Spring Boot, and SQLite. Zero accounts, zero telemetry, and zero mandatory cloud
+                    services.
+                  </p>
+                  <div className="pt-2 flex flex-wrap gap-2">
+                    <Badge tone="neutral">App v{runtime.health?.version ?? "1.0.0"}</Badge>
+                    <Badge tone="neutral">Schema v{runtime.health?.dbSchemaVersion ?? "9"}</Badge>
+                    <Badge tone="success">Apache-2.0 Open Source</Badge>
+                  </div>
+                </Card>
+
+                <UpdateApplicationSection />
+              </div>
             )}
           </div>
         </div>

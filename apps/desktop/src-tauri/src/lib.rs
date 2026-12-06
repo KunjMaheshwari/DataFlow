@@ -2,6 +2,7 @@ mod http_client;
 mod lock;
 mod notifications;
 mod supervisor;
+mod updater;
 
 use lock::SingleInstanceLock;
 use notifications::{
@@ -13,6 +14,7 @@ use supervisor::{
     resolve_backend_jar, resolve_java_bin, BackendConnectionInfo, BackendSupervisor,
 };
 use tauri::{Emitter, Manager, RunEvent};
+use updater::{inspect_app_updater_config, UpdaterConfigStatus};
 
 struct AppRuntimeState {
     supervisor: Arc<BackendSupervisor>,
@@ -53,6 +55,18 @@ fn send_native_notification(
     state.notifications.send(&title, &body, sound)
 }
 
+#[tauri::command]
+fn get_updater_config_status(app: tauri::AppHandle) -> UpdaterConfigStatus {
+    inspect_app_updater_config(&app)
+}
+
+#[tauri::command]
+fn restart_for_update(app: tauri::AppHandle, state: tauri::State<'_, AppRuntimeState>) {
+    // Gracefully checkpoint SQLite and terminate the bundled Java backend before relaunching
+    state.supervisor.shutdown();
+    app.restart();
+}
+
 fn resolve_data_dir(app: &tauri::App) -> PathBuf {
     if let Ok(explicit) = std::env::var("DAYFLOW_DATA_DIR") {
         if !explicit.trim().is_empty() {
@@ -67,7 +81,14 @@ fn resolve_data_dir(app: &tauri::App) -> PathBuf {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
+            let updater_status = inspect_app_updater_config(app.handle());
+            if updater_status.configured {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
+
             let data_dir = resolve_data_dir(app);
             let instance_lock = SingleInstanceLock::acquire(&data_dir).map_err(|e| {
                 eprintln!("[dayflow] {}", e);
@@ -115,7 +136,9 @@ pub fn run() {
             restart_backend,
             get_notification_status,
             set_notification_permission,
-            send_native_notification
+            send_native_notification,
+            get_updater_config_status,
+            restart_for_update
         ])
         .build(tauri::generate_context!())
         .expect("error while building Kunj’s Productivity App desktop application");
