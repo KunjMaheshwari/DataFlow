@@ -284,6 +284,7 @@ public class CalendarService {
                 now
         );
         repository.insert(event);
+        publishCalendarSearchUpsert(event);
         log.info("Created independent calendar event (id={})", id);
         return event;
     }
@@ -325,6 +326,7 @@ public class CalendarService {
                 location, category, color, cur.createdAt(), clock.instant()
         );
         repository.update(updated);
+        publishCalendarSearchUpsert(updated);
         log.info("Updated calendar event (id={})", id);
         return updated;
     }
@@ -334,7 +336,16 @@ public class CalendarService {
         getEvent(id);
         repository.deleteById(id);
         eventPublisher.publishEvent(new DomainEntityEvents.SourceEntityDeletedEvent("CALENDAR_EVENT", id));
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("CALENDAR_EVENT", id));
         log.info("Deleted calendar event (id={})", id);
+    }
+
+    private void publishCalendarSearchUpsert(CalendarEvent e) {
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "CALENDAR_EVENT", e.id(), e.title(),
+                (e.description() + " " + e.location()).trim(),
+                e.category(), e.category(), "SCHEDULED",
+                e.startsAt().toString().substring(0, 10), false, "calendar"));
     }
 
     private static boolean matchesCategory(Set<CalendarEventCategory> filter, CalendarEventCategory cat) {

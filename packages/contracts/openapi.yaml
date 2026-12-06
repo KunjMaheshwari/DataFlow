@@ -1908,6 +1908,88 @@ paths:
         "204":
           description: Removed reference
 
+  /api/v1/search:
+    get:
+      operationId: globalSearch
+      tags: [search]
+      summary: Unified offline SQLite FTS5 global search across all 11 DayFlow Zero entity types
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+        - name: types
+          in: query
+          description: Comma-separated entity types or PERSONAL_ADMIN group alias
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+        - name: to
+          in: query
+          schema:
+            type: string
+        - name: includeArchived
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/SizeParam"
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [relevance, date, title, updatedAt]
+      responses:
+        "200":
+          description: Ranked paginated global search results with concise snippets and navigation targets
+
+  /api/v1/search/recent:
+    get:
+      operationId: listRecentSearches
+      tags: [search]
+      summary: List bounded local recent search queries
+      responses:
+        "200":
+          description: Recent search queries
+    delete:
+      operationId: clearRecentSearches
+      tags: [search]
+      summary: Clear all local recent search queries
+      responses:
+        "204":
+          description: Cleared recent searches
+
+  /api/v1/search/suggestions:
+    get:
+      operationId: getSearchSuggestions
+      tags: [search]
+      summary: Deterministic local search suggestions (recent records and active categories)
+      responses:
+        "200":
+          description: Deterministic suggestions
+
+  /api/v1/search/reindex:
+    post:
+      operationId: reindexGlobalSearch
+      tags: [search]
+      summary: Reconcile and rebuild derived FTS5 global search index from authoritative domain modules
+      responses:
+        "200":
+          description: Reconciliation summary
+
 components:
   securitySchemes:
     SessionTokenAuth:

@@ -4,6 +4,7 @@ import com.dayflow.zero.common.DomainConflictException;
 import com.dayflow.zero.common.DomainValidationException;
 import com.dayflow.zero.common.ResourceNotFoundException;
 import com.dayflow.zero.common.TimeAndIdConfiguration;
+import com.dayflow.zero.common.events.DomainEntityEvents;
 import com.dayflow.zero.common.pagination.Pagination;
 import com.dayflow.zero.inbox.domain.CaptureType;
 import com.dayflow.zero.inbox.domain.ExtractionMethod;
@@ -25,6 +26,7 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,6 +57,7 @@ public class InboxService {
     private final TesseractOcrAdapter ocrAdapter;
     private final DocumentExtractionEngine extractionEngine;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
     public InboxService(
@@ -63,13 +66,15 @@ public class InboxService {
             InboxProcessingExecutor processingExecutor,
             TesseractOcrAdapter ocrAdapter,
             DocumentExtractionEngine extractionEngine,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher eventPublisher) {
         this.repository = repository;
         this.storageAdapter = storageAdapter;
         this.processingExecutor = processingExecutor;
         this.ocrAdapter = ocrAdapter;
         this.extractionEngine = extractionEngine;
         this.clock = clock;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -117,6 +122,7 @@ public class InboxService {
                 now
         );
         repository.insert(item);
+        publishInboxSearchUpsert(item);
         log.info("Captured text inbox item (id={})", item.id());
         return item;
     }
@@ -181,6 +187,7 @@ public class InboxService {
                 now
         );
         repository.insert(item);
+        publishInboxSearchUpsert(item);
         return item;
     }
 
@@ -231,7 +238,9 @@ public class InboxService {
                 : current.extractedText();
 
         repository.updateEdits(id, nextTitle, nextText, clock.instant());
-        return getItem(id);
+        InboxItem updated = getItem(id);
+        publishInboxSearchUpsert(updated);
+        return updated;
     }
 
     public InboxItem retryProcessing(String id) {
@@ -273,11 +282,14 @@ public class InboxService {
     public InboxItem archiveItem(String id) {
         getItem(id);
         repository.markArchived(id, clock.instant());
-        return getItem(id);
+        InboxItem archived = getItem(id);
+        publishInboxSearchUpsert(archived);
+        return archived;
     }
 
     public void deleteItem(String id) {
         InboxItem item = getItem(id);
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("INBOX_ITEM", id));
         deleteRecordTransactional(id);
         if (item.storageReference() != null) {
             storageAdapter.deleteQuietly(item.storageReference());
@@ -303,6 +315,16 @@ public class InboxService {
                 InboxItem.MAX_TEXT_LENGTH,
                 List.of("TEXT", "PDF", "PNG", "JPEG")
         );
+    }
+
+    private void publishInboxSearchUpsert(InboxItem it) {
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "INBOX_ITEM", it.id(), it.title(),
+                it.extractedText() != null ? it.extractedText() : "",
+                it.captureType().name() + " " + it.processingStatus().name(),
+                it.captureType().name(), it.processingStatus().name(),
+                it.capturedAt().toString().substring(0, 10),
+                it.archivedAt() != null, "inbox"));
     }
 
     private static String deriveTitleFromText(String content) {

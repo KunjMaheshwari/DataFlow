@@ -38,6 +38,7 @@ class ModuleBoundaryArchTest {
                     "..reminders..",
                     "..dashboard..",
                     "..personaladmin..",
+                    "..search..",
                     "..knowledge..",
                     "..documents..",
                     "..ai..",
@@ -58,6 +59,7 @@ class ModuleBoundaryArchTest {
                     "..reminders..",
                     "..dashboard..",
                     "..personaladmin..",
+                    "..search..",
                     "..knowledge..",
                     "..documents..",
                     "..ai..",
@@ -124,4 +126,9 @@ class ModuleBoundaryArchTest {
     static final ArchRule documentsInfrastructureMustNotBeAccessedAcrossModules = noClasses()
             .that().resideOutsideOfPackage("..documents..")
             .should().dependOnClassesThat().resideInAPackage("..documents.infrastructure..");
+
+    @ArchTest
+    static final ArchRule searchInfrastructureMustNotBeAccessedAcrossModules = noClasses()
+            .that().resideOutsideOfPackage("..search..")
+            .should().dependOnClassesThat().resideInAPackage("..search.infrastructure..");
 }

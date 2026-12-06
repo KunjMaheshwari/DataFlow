@@ -288,3 +288,12 @@ Key secondary indexes defined in `V1__init_schema.sql`:
 | `document_extraction_metadata` | Extracted text, status, method, page count | `document_id -> documents(id) ON DELETE CASCADE` |
 | `document_references` | Cross-module links (`TASK`, `COMMITMENT`, `BILL`, `SUBSCRIPTION`, `INSURANCE`, `WARRANTY`, `EXPIRING_DOCUMENT`, `INBOX_ITEM`) | `UNIQUE(document_id, target_type, target_id)`; `idx_doc_refs_target` |
 | `document_audit_log` | Lightweight metadata & version audit trail | `idx_doc_audit_doc` |
+
+---
+
+## 7. Phase 11 Tables (`V8__global_search.sql`)
+
+| Table | Purpose | Key Indexes |
+| :--- | :--- | :--- |
+| `search_metadata` | Derived non-sensitive filter/display metadata paired 1:1 with FTS5 `search_index` across all 11 entity types | `PRIMARY KEY (entity_type, entity_id)`, `idx_search_meta_type_archived`, `idx_search_meta_status`, `idx_search_meta_category`, `idx_search_meta_date` |
+| `search_recent_queries` | Local bounded recent search history (max 15 queries) | `UNIQUE COLLATE NOCASE` on `query_text`, `idx_search_recent_last_used` |

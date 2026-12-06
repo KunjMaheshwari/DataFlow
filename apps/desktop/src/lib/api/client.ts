@@ -630,6 +630,23 @@ export interface SystemApiClient {
   ): Promise<LibraryDocumentReference>;
   deleteLibraryDocumentReference?(id: string, referenceId: string): Promise<void>;
   getLibraryStorageOverview?(): Promise<LibraryStorageOverview>;
+  /* Global Search (Phase 11) */
+  globalSearch?(params?: {
+    q?: string;
+    types?: string;
+    category?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+    includeArchived?: boolean;
+    page?: number;
+    size?: number;
+    sort?: "relevance" | "date" | "title" | "updatedAt";
+  }): Promise<GlobalSearchResponse>;
+  listRecentSearches?(): Promise<RecentSearchItem[]>;
+  clearRecentSearches?(): Promise<void>;
+  getSearchSuggestions?(): Promise<SearchSuggestionsResponse>;
+  reindexGlobalSearch?(): Promise<{ indexedCount: number; durationMs: number }>;
 }
 
 export interface DashboardDailySummary {
@@ -1247,6 +1264,51 @@ export interface LibraryStorageOverview {
     documentCount: number;
     totalBytes: number;
   }>;
+}
+
+/* Global Search (Phase 11) */
+export type GlobalSearchEntityType =
+  | "TASK"
+  | "COMMITMENT"
+  | "CALENDAR_EVENT"
+  | "REMINDER"
+  | "INBOX_ITEM"
+  | "DOCUMENT"
+  | "BILL"
+  | "SUBSCRIPTION"
+  | "INSURANCE"
+  | "WARRANTY"
+  | "EXPIRING_DOCUMENT";
+
+export interface GlobalSearchResultItem {
+  entityId: string;
+  entityType: GlobalSearchEntityType;
+  title: string;
+  snippet: string;
+  category: string;
+  status: string;
+  relevantDate: string | null;
+  archived: boolean;
+  routeId: string;
+  updatedAt: string;
+}
+
+export interface GlobalSearchResponse {
+  query: string;
+  results: AdminPageResponse<GlobalSearchResultItem>;
+  latencyMs: number;
+}
+
+export interface RecentSearchItem {
+  id: string;
+  queryText: string;
+  lastUsedAt: string;
+  useCount: number;
+}
+
+export interface SearchSuggestionsResponse {
+  recentItems: GlobalSearchResultItem[];
+  categories: string[];
 }
 
 export interface TodayDashboardView {
@@ -2158,5 +2220,29 @@ export function createSystemApiClient(baseUrl: string, token: string): SystemApi
     },
     getLibraryStorageOverview: () =>
       requestJson<LibraryStorageOverview>("/api/v1/documents/storage"),
+    /* Global Search (Phase 11) */
+    globalSearch: (params = {}) => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      }
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<GlobalSearchResponse>(`/api/v1/search${s}`);
+    },
+    listRecentSearches: () => requestJson<RecentSearchItem[]>("/api/v1/search/recent"),
+    clearRecentSearches: async () => {
+      const resp = await fetch(`${normalizedBase}/api/v1/search/recent`, {
+        method: "DELETE",
+        headers: { "X-DayFlow-Token": token },
+        credentials: "omit",
+      });
+      if (!resp.ok) throw await parseError(resp);
+    },
+    getSearchSuggestions: () =>
+      requestJson<SearchSuggestionsResponse>("/api/v1/search/suggestions"),
+    reindexGlobalSearch: () =>
+      requestJson<{ indexedCount: number; durationMs: number }>("/api/v1/search/reindex", {
+        method: "POST",
+      }),
   };
 }

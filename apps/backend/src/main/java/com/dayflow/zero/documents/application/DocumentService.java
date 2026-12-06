@@ -5,6 +5,7 @@ import com.dayflow.zero.common.DomainConflictException;
 import com.dayflow.zero.common.DomainValidationException;
 import com.dayflow.zero.common.ResourceNotFoundException;
 import com.dayflow.zero.common.TimeAndIdConfiguration;
+import com.dayflow.zero.common.events.DomainEntityEvents;
 import com.dayflow.zero.common.pagination.Pagination;
 import com.dayflow.zero.documents.domain.DocumentModels;
 import com.dayflow.zero.documents.domain.DocumentModels.DocumentAuditEntry;
@@ -41,6 +42,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,6 +74,7 @@ public class DocumentService {
     private final CommitmentService commitmentService;
     private final PersonalAdminService personalAdminService;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     public DocumentService(
             DocumentRepository repository,
@@ -80,7 +83,8 @@ public class DocumentService {
             TaskService taskService,
             CommitmentService commitmentService,
             PersonalAdminService personalAdminService,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher eventPublisher) {
         this.repository = repository;
         this.vaultAdapter = vaultAdapter;
         this.inboxService = inboxService;
@@ -88,6 +92,7 @@ public class DocumentService {
         this.commitmentService = commitmentService;
         this.personalAdminService = personalAdminService;
         this.clock = clock;
+        this.eventPublisher = eventPublisher;
     }
 
     // ==================== IMPORT ====================
@@ -155,7 +160,7 @@ public class DocumentService {
             repository.insertAudit(docId, "IMPORTED", "Imported v1 (" + validated.format().name() + ")", now);
 
             DocumentSummary summary = repository.findSummaryById(docId).orElseThrow();
-            repository.upsertSearchIndex(summary, extraction.extractedText());
+            publishDocumentSearchUpsert(summary, extraction.extractedText());
 
             log.info("Imported library document (id={}, format={}, sizeBytes={})",
                     docId, validated.format(), validated.byteSize());
@@ -264,7 +269,7 @@ public class DocumentService {
         String extractedText = repository.findExtractionByDocumentId(id)
                 .map(DocumentExtractionInfo::extractedText)
                 .orElse("");
-        repository.upsertSearchIndex(updated, extractedText);
+        publishDocumentSearchUpsert(updated, extractedText);
         return getDetails(id, false);
     }
 
@@ -283,7 +288,11 @@ public class DocumentService {
         requireDocument(id);
         Instant now = clock.instant();
         repository.updateArchived(id, now, now);
-        repository.deleteSearchIndex(id);
+        DocumentSummary archived = repository.findSummaryById(id).orElseThrow();
+        String extractedText = repository.findExtractionByDocumentId(id)
+                .map(DocumentExtractionInfo::extractedText)
+                .orElse("");
+        publishDocumentSearchUpsert(archived, extractedText);
         repository.insertAudit(id, "ARCHIVED", "Archived document", now);
         return getDetails(id, false);
     }
@@ -297,7 +306,7 @@ public class DocumentService {
         String extractedText = repository.findExtractionByDocumentId(id)
                 .map(DocumentExtractionInfo::extractedText)
                 .orElse("");
-        repository.upsertSearchIndex(restored, extractedText);
+        publishDocumentSearchUpsert(restored, extractedText);
         repository.insertAudit(id, "RESTORED", "Restored document from archive", now);
         return getDetails(id, false);
     }
@@ -306,7 +315,7 @@ public class DocumentService {
     public void deleteDocument(String id) {
         DocumentSummary cur = requireDocument(id);
         List<DocumentVersion> versions = repository.listVersions(id, cur.currentVersionId());
-        repository.deleteSearchIndex(id);
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("DOCUMENT", id));
         repository.deleteDocumentById(id);
         for (DocumentVersion v : versions) {
             if (repository.countReferencesToStorageRef(v.storageRef()) == 0) {
@@ -391,7 +400,7 @@ public class DocumentService {
             repository.insertAudit(documentId, "VERSION_ADDED", "Uploaded version v" + nextNum, now);
 
             DocumentSummary updated = repository.findSummaryById(documentId).orElseThrow();
-            repository.upsertSearchIndex(updated, extraction.extractedText());
+            publishDocumentSearchUpsert(updated, extraction.extractedText());
             return getDetails(documentId, false);
         } catch (RuntimeException ex) {
             vaultAdapter.deleteQuietly(stored.storageRef());
@@ -414,7 +423,7 @@ public class DocumentService {
             DocumentExtractionInfo extraction = runLocalExtraction(documentId, target.id(), fmt, path, bytes, now);
             repository.upsertExtraction(extraction);
             DocumentSummary updated = repository.findSummaryById(documentId).orElseThrow();
-            repository.upsertSearchIndex(updated, extraction.extractedText());
+            publishDocumentSearchUpsert(updated, extraction.extractedText());
         }
         repository.insertAudit(documentId, "VERSION_RESTORED", "Restored version v" + target.versionNumber(), now);
         return getDetails(documentId, false);
@@ -437,8 +446,22 @@ public class DocumentService {
         DocumentExtractionInfo info = runLocalExtraction(documentId, cur.id(), fmt, path, bytes, now);
         repository.upsertExtraction(info);
         repository.insertAudit(documentId, "EXTRACTION_REPROCESSED", "Status: " + info.status(), now);
-        repository.upsertSearchIndex(doc, info.extractedText());
+        publishDocumentSearchUpsert(doc, info.extractedText());
         return getDetails(documentId, false);
+    }
+
+    private void publishDocumentSearchUpsert(DocumentSummary doc, String extractedText) {
+        String body = (doc.description() + "\n" + (extractedText != null ? extractedText : "")).trim();
+        String tagsText = String.join(" ",
+                doc.categoryName() != null ? doc.categoryName() : "",
+                doc.folderName() != null ? doc.folderName() : "",
+                String.join(" ", doc.tags())).trim();
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "DOCUMENT", doc.id(), doc.displayName(), body, tagsText,
+                doc.categoryName() != null ? doc.categoryName() : "",
+                doc.fileExtension() != null ? doc.fileExtension().toUpperCase() : "",
+                doc.createdAt().toString().substring(0, 10),
+                doc.archivedAt() != null, "documents"));
     }
 
     // ==================== FOLDERS ====================

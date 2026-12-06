@@ -237,3 +237,10 @@ Independent of binary backups, users can export their entire workspace to a plai
 
 - **Role:** Persistent local document library with folders, categories, normalized tags, immutable version history, offline previews, FTS5 search, and cross-module relationships.
 - **Module Boundaries:** `documents` reuses `InboxService.extractFile(...)` and validates cross-module links via `TaskService`, `CommitmentService`, `PersonalAdminService`, and `InboxService` application interfaces. Cross-module `infrastructure` access is blocked by `ModuleBoundaryArchTest`.
+
+---
+
+## 8. Phase 11 Global Search Module (`com.dayflow.zero.search`)
+
+- **Role:** Unified offline SQLite FTS5 search, deterministic ranking, composable filtering, recent search history, and reconciliation across all 11 entity types.
+- **Module Boundaries:** Feature modules publish `common.events.DomainEntityEvents.SearchIndexUpsertEvent` / `SearchIndexRemoveEvent` synchronously inside their transactions; `search` listens via `SearchIndexEventListener` and reconciles via application-layer services. Cross-module `infrastructure` access is blocked by `ModuleBoundaryArchTest`.

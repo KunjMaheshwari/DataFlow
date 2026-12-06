@@ -152,6 +152,7 @@ public class CommitmentService {
                 now
         );
         repository.insert(commitment);
+        publishCommitmentSearchUpsert(commitment);
         log.info("Created commitment (id={}, type={})", id, commitment.commitmentType());
         Instant anchor = commitment.dueAt() != null ? commitment.dueAt() : commitment.startsAt();
         if (anchor != null) {
@@ -227,6 +228,7 @@ public class CommitmentService {
                 nextCompleted, nextArchived, cur.createdAt(), now
         );
         repository.update(updated);
+        publishCommitmentSearchUpsert(updated);
         return getById(id);
     }
 
@@ -234,12 +236,14 @@ public class CommitmentService {
     public Commitment complete(String id) {
         Commitment cur = getById(id);
         Instant now = clock.instant();
-        repository.update(new Commitment(
+        Commitment completed = new Commitment(
                 cur.id(), cur.title(), cur.description(), cur.commitmentType(),
                 CommitmentStatus.COMPLETED, CommitmentStatus.EffectiveStatus.COMPLETED,
                 cur.priority(), cur.amount(), cur.currency(), cur.dueAt(), cur.startsAt(), cur.endsAt(),
                 cur.sourceInboxItemId(), cur.associatedTaskId(), cur.notes(),
-                now, cur.archivedAt(), cur.createdAt(), now));
+                now, cur.archivedAt(), cur.createdAt(), now);
+        repository.update(completed);
+        publishCommitmentSearchUpsert(completed);
         return getById(id);
     }
 
@@ -247,12 +251,14 @@ public class CommitmentService {
     public Commitment reopen(String id) {
         Commitment cur = getById(id);
         Instant now = clock.instant();
-        repository.update(new Commitment(
+        Commitment reopened = new Commitment(
                 cur.id(), cur.title(), cur.description(), cur.commitmentType(),
                 CommitmentStatus.UPCOMING, CommitmentStatus.UPCOMING.deriveEffective(cur.dueAt(), now),
                 cur.priority(), cur.amount(), cur.currency(), cur.dueAt(), cur.startsAt(), cur.endsAt(),
                 cur.sourceInboxItemId(), cur.associatedTaskId(), cur.notes(),
-                cur.completedAt(), null, cur.createdAt(), now));
+                cur.completedAt(), null, cur.createdAt(), now);
+        repository.update(reopened);
+        publishCommitmentSearchUpsert(reopened);
         return getById(id);
     }
 
@@ -260,12 +266,14 @@ public class CommitmentService {
     public Commitment archive(String id) {
         Commitment cur = getById(id);
         Instant now = clock.instant();
-        repository.update(new Commitment(
+        Commitment archived = new Commitment(
                 cur.id(), cur.title(), cur.description(), cur.commitmentType(),
                 CommitmentStatus.ARCHIVED, CommitmentStatus.EffectiveStatus.ARCHIVED,
                 cur.priority(), cur.amount(), cur.currency(), cur.dueAt(), cur.startsAt(), cur.endsAt(),
                 cur.sourceInboxItemId(), cur.associatedTaskId(), cur.notes(),
-                cur.completedAt(), now, cur.createdAt(), now));
+                cur.completedAt(), now, cur.createdAt(), now);
+        repository.update(archived);
+        publishCommitmentSearchUpsert(archived);
         return getById(id);
     }
 
@@ -279,6 +287,16 @@ public class CommitmentService {
         getById(id);
         repository.deleteById(id);
         eventPublisher.publishEvent(new DomainEntityEvents.SourceEntityDeletedEvent("COMMITMENT", id));
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("COMMITMENT", id));
+    }
+
+    private void publishCommitmentSearchUpsert(Commitment c) {
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "COMMITMENT", c.id(), c.title(), c.description(),
+                c.commitmentType().name() + " " + c.effectiveStatus().name(),
+                c.commitmentType().name(), c.effectiveStatus().name(),
+                c.dueAt() != null ? c.dueAt().toString().substring(0, 10) : null,
+                c.archivedAt() != null, "commitments"));
     }
 
     /**

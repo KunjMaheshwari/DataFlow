@@ -99,3 +99,11 @@ Security issues should be reported privately via the repository's Security Advis
 - **Untrusted Input & Signature Validation:** `DocumentVaultAdapter` validates magic bytes (`PDF`, `PNG`, `JPEG`, `WEBP`) and strict UTF-8 plain text (`TXT`), rejecting executables (`MZ`, `ELF`), null bytes, and oversized (>20 MB) uploads.
 - **Vault Isolation:** Blobs are stored under `DAYFLOW_DATA_DIR/vault/documents/` with `0700`/`0600` POSIX permissions and canonical path-traversal checks; internal vault paths are never returned to the frontend.
 - **Safe Serving & Rendering:** Content responses include `X-Content-Type-Options: nosniff` and require `X-DayFlow-Token`; text previews render safely without HTML/script execution.
+
+---
+
+## Global Search Security & Privacy (Phase 11)
+
+- **Sensitive Field Exclusion:** Policy numbers, serial numbers, document identification numbers, payment methods/references, vault filesystem paths, and raw binary contents are excluded from `search_index` and `search_metadata`.
+- **Safe FTS5 Query Construction:** User input is bounded (200 chars), stripped of control characters, and token-quoted so FTS5 operators cannot be injected; all SQL queries are strictly parameterized.
+- **Local-Only History:** Recent search queries stay local in SQLite (`search_recent_queries`), are bounded to 15 entries, and can be cleared anytime.

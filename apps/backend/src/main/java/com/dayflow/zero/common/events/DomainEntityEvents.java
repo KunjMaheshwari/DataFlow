@@ -24,4 +24,27 @@ public final class DomainEntityEvents {
             Instant dueAt,
             String category
     ) {}
+
+    /**
+     * Synchronous intra-transaction search index upsert event.
+     * Callers must never pass sensitive identifiers (policy/serial/document numbers,
+     * payment secrets, or vault file paths) into any field.
+     */
+    public record SearchIndexUpsertEvent(
+            String entityType,
+            String entityId,
+            String title,
+            String body,
+            String tagsText,
+            String category,
+            String status,
+            String relevantDate,
+            boolean archived,
+            String routeId
+    ) {}
+
+    public record SearchIndexRemoveEvent(
+            String entityType,
+            String entityId
+    ) {}
 }

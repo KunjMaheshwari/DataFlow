@@ -82,7 +82,11 @@ function OperationalWorkspace() {
         onClose={() => setNotificationsOpen(false)}
         onNavigateRoute={setActiveRoute}
       />
-      <GlobalSearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <GlobalSearchDialog
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onNavigateRoute={setActiveRoute}
+      />
       <QuickCaptureDialog
         open={captureOpen}
         initialText={capturePrefill}

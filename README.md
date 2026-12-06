@@ -60,3 +60,4 @@ Licensed under the [Apache License, Version 2.0](./LICENSE).
 - **Phase 8:** Dashboard & Productivity Overview command center.
 - **Phase 9:** Personal Admin & Financial Obligations (Overview, Bills & Payment History, Subscriptions with per-currency monthly/annual equivalents, Insurance, Warranties, and Expiring Documents) integrated with Commitments, Reminders, and Dashboard.
 - **Phase 10:** Documents & Personal Knowledge Management (local vault library, folders, categories, tags, immutable version history, offline PDF/image/text previews, FTS5 search, cross-module links, and Storage Overview).
+- **Phase 11:** Global Search & Intelligent Navigation (`⌘K` / `Ctrl+K` offline FTS5 search across all 11 entity types, composable filters, deterministic ranking, keyboard navigation, recent searches, and quick navigation).

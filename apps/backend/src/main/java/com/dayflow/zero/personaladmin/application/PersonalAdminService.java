@@ -7,6 +7,7 @@ import com.dayflow.zero.common.DomainConflictException;
 import com.dayflow.zero.common.DomainValidationException;
 import com.dayflow.zero.common.ResourceNotFoundException;
 import com.dayflow.zero.common.TimeAndIdConfiguration;
+import com.dayflow.zero.common.events.DomainEntityEvents;
 import com.dayflow.zero.common.pagination.Pagination;
 import com.dayflow.zero.personaladmin.domain.BillingFrequency;
 import com.dayflow.zero.personaladmin.domain.CurrencyRules;
@@ -52,6 +53,7 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -240,18 +242,21 @@ public class PersonalAdminService {
     private final ReminderService reminderService;
     private final SettingsService settingsService;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PersonalAdminService(
             PersonalAdminRepository repository,
             CommitmentService commitmentService,
             ReminderService reminderService,
             SettingsService settingsService,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher eventPublisher) {
         this.repository = repository;
         this.commitmentService = commitmentService;
         this.reminderService = reminderService;
         this.settingsService = settingsService;
         this.clock = clock;
+        this.eventPublisher = eventPublisher;
     }
 
     // ==================== OVERVIEW ====================
@@ -431,6 +436,7 @@ public class PersonalAdminService {
                 paymentMethod, notes, attachmentId, docRef, commitmentId, reminderId,
                 null, now, now);
         repository.insertBill(bill);
+        publishBillSearchUpsert(bill);
         log.info("Created admin bill (id={}, frequency={}, currency={})", id, freq, currency);
         return repository.findBillById(id, today).orElseThrow();
     }
@@ -502,6 +508,7 @@ public class PersonalAdminService {
                 paymentMethod, notes, attachmentId, docRef, commitmentId, reminderId,
                 cur.archivedAt(), cur.createdAt(), now);
         repository.updateBill(updated);
+        publishBillSearchUpsert(updated);
         log.info("Updated admin bill (id={}, status={})", id, nextStatus);
         return repository.findBillById(id, today).orElseThrow();
     }
@@ -519,6 +526,7 @@ public class PersonalAdminService {
                 cur.paymentMethod(), cur.notes(), cur.attachmentId(), cur.documentReference(),
                 cur.linkedCommitmentId(), cur.linkedReminderId(), now, cur.createdAt(), now));
         log.info("Archived admin bill (id={})", id);
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("BILL", id));
     }
 
     @Transactional
@@ -576,6 +584,7 @@ public class PersonalAdminService {
                 cur.paymentMethod(), cur.notes(), cur.attachmentId(), cur.documentReference(),
                 commitmentId, reminderId, cur.archivedAt(), cur.createdAt(), now);
         repository.updateBill(updated);
+        publishBillSearchUpsert(updated);
 
         log.info("Recorded manual bill payment (billId={}, paymentId={}, advanceToNextCycle={})",
                 cur.id(), payment.id(), advance);
@@ -638,6 +647,7 @@ public class PersonalAdminService {
                 false, ChronoUnit.DAYS.between(today, nextRenewal),
                 websiteUrl, notes, commitmentId, reminderId, null, now, now);
         repository.insertSubscription(sub);
+        publishSubscriptionSearchUpsert(sub);
         log.info("Created admin subscription (id={}, frequency={}, currency={})", id, freq, currency);
         return repository.findSubscriptionById(id, today).orElseThrow();
     }
@@ -721,6 +731,7 @@ public class PersonalAdminService {
                 false, nextRenewal != null ? ChronoUnit.DAYS.between(today, nextRenewal) : null,
                 websiteUrl, notes, commitmentId, reminderId, cur.archivedAt(), cur.createdAt(), now);
         repository.updateSubscription(updated);
+        publishSubscriptionSearchUpsert(updated);
         log.info("Updated admin subscription (id={}, status={})", id, nextStatus);
         return repository.findSubscriptionById(id, today).orElseThrow();
     }
@@ -740,6 +751,7 @@ public class PersonalAdminService {
                 cur.websiteUrl(), cur.notes(), cur.linkedCommitmentId(), cur.linkedReminderId(),
                 now, cur.createdAt(), now));
         log.info("Archived admin subscription (id={})", id);
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("SUBSCRIPTION", id));
     }
 
     // ==================== INSURANCE ====================
@@ -790,6 +802,7 @@ public class PersonalAdminService {
                 ChronoUnit.DAYS.between(today, cmd.expirationDate()),
                 notes, attachmentId, docRef, commitmentId, reminderId, null, now, now);
         repository.insertInsurance(policy);
+        publishInsuranceSearchUpsert(policy);
         log.info("Created admin insurance policy (id={}, coverageType={})", id, coverage);
         return repository.findInsuranceById(id, today).orElseThrow();
     }
@@ -853,6 +866,7 @@ public class PersonalAdminService {
                 ChronoUnit.DAYS.between(today, expDate),
                 notes, attachmentId, docRef, commitmentId, reminderId, cur.archivedAt(), cur.createdAt(), now);
         repository.updateInsurance(updated);
+        publishInsuranceSearchUpsert(updated);
         log.info("Updated admin insurance policy (id={}, status={})", id, nextStatus);
         return repository.findInsuranceById(id, today).orElseThrow();
     }
@@ -871,6 +885,7 @@ public class PersonalAdminService {
                 cur.notes(), cur.attachmentId(), cur.documentReference(),
                 cur.linkedCommitmentId(), cur.linkedReminderId(), now, cur.createdAt(), now));
         log.info("Archived admin insurance policy (id={})", id);
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("INSURANCE", id));
     }
 
     // ==================== WARRANTIES ====================
@@ -921,6 +936,7 @@ public class PersonalAdminService {
                 ChronoUnit.DAYS.between(today, cmd.warrantyExpirationDate()),
                 seller, attachmentId, receiptRef, notes, reminderId, null, now, now);
         repository.insertWarranty(warranty);
+        publishWarrantySearchUpsert(warranty);
         log.info("Created admin warranty (id={})", id);
         return repository.findWarrantyById(id, today).orElseThrow();
     }
@@ -980,6 +996,7 @@ public class PersonalAdminService {
                 ChronoUnit.DAYS.between(today, exp),
                 seller, attachmentId, receiptRef, notes, reminderId, cur.archivedAt(), cur.createdAt(), now);
         repository.updateWarranty(updated);
+        publishWarrantySearchUpsert(updated);
         log.info("Updated admin warranty (id={})", id);
         return repository.findWarrantyById(id, today).orElseThrow();
     }
@@ -997,6 +1014,7 @@ public class PersonalAdminService {
                 cur.attachmentId(), cur.receiptReference(), cur.notes(), cur.linkedReminderId(),
                 now, cur.createdAt(), now));
         log.info("Archived admin warranty (id={})", id);
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("WARRANTY", id));
     }
 
     // ==================== EXPIRING DOCUMENTS ====================
@@ -1038,6 +1056,7 @@ public class PersonalAdminService {
                 ChronoUnit.DAYS.between(today, cmd.expirationDate()),
                 attachmentId, docRef, notes, reminderId, null, now, now);
         repository.insertExpiringDocument(doc);
+        publishExpiringDocumentSearchUpsert(doc);
         log.info("Created admin expiring document (id={}, category={})", id, category);
         return repository.findExpiringDocumentById(id, today).orElseThrow();
     }
@@ -1092,6 +1111,7 @@ public class PersonalAdminService {
                 ChronoUnit.DAYS.between(today, expDate),
                 attachmentId, docRef, notes, reminderId, cur.archivedAt(), cur.createdAt(), now);
         repository.updateExpiringDocument(updated);
+        publishExpiringDocumentSearchUpsert(updated);
         log.info("Updated admin expiring document (id={}, category={})", id, category);
         return repository.findExpiringDocumentById(id, today).orElseThrow();
     }
@@ -1107,6 +1127,50 @@ public class PersonalAdminService {
                 cur.effectiveStatus(), cur.daysUntilExpiration(), cur.attachmentId(),
                 cur.documentReference(), cur.notes(), cur.linkedReminderId(), now, cur.createdAt(), now));
         log.info("Archived admin expiring document (id={})", id);
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("EXPIRING_DOCUMENT", id));
+    }
+
+    private void publishBillSearchUpsert(AdminBill b) {
+        // Never index paymentMethod or referenceId
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "BILL", b.id(), b.title(), (b.provider() + " " + b.category()).trim(),
+                b.category() + " " + b.billingFrequency().name(),
+                b.category(), b.effectiveStatus().name(), b.dueDate().toString(),
+                b.archivedAt() != null, "personal-admin"));
+    }
+
+    private void publishSubscriptionSearchUpsert(AdminSubscription s) {
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "SUBSCRIPTION", s.id(), s.name(), (s.provider() + " " + s.category()).trim(),
+                s.category() + " " + s.billingFrequency().name(),
+                s.category(), s.status().name(),
+                s.nextRenewalDate() != null ? s.nextRenewalDate().toString() : null,
+                s.archivedAt() != null, "personal-admin"));
+    }
+
+    private void publishInsuranceSearchUpsert(AdminInsurancePolicy p) {
+        // Never index policyNumber
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "INSURANCE", p.id(), p.policyName(), (p.provider() + " " + p.coverageType().name()).trim(),
+                p.coverageType().name(), p.coverageType().name(), p.effectiveStatus().name(),
+                p.expirationDate().toString(), p.archivedAt() != null, "personal-admin"));
+    }
+
+    private void publishWarrantySearchUpsert(AdminWarranty w) {
+        // Never index serialNumber
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "WARRANTY", w.id(), w.productName(), (w.brand() + " " + w.model()).trim(),
+                w.brand(), "Warranty", w.effectiveStatus().name(),
+                w.warrantyExpirationDate().toString(), w.archivedAt() != null, "personal-admin"));
+    }
+
+    private void publishExpiringDocumentSearchUpsert(AdminExpiringDocument d) {
+        // Never index documentNumber
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "EXPIRING_DOCUMENT", d.id(), d.documentName(),
+                (d.documentCategory().name() + " " + d.issuingAuthority()).trim(),
+                d.documentCategory().name(), d.documentCategory().name(), d.effectiveStatus().name(),
+                d.expirationDate().toString(), d.archivedAt() != null, "personal-admin"));
     }
 
     // ==================== CROSS-MODULE SYNC & HELPERS ====================

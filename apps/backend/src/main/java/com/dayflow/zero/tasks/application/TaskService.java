@@ -150,7 +150,9 @@ public class TaskService {
             eventPublisher.publishEvent(new DomainEntityEvents.SourceEntityCreatedEvent(
                     "TASK_DEADLINE", id, task.title(), task.dueAt(), "TASK"));
         }
-        return getTaskDetails(id);
+        TaskDetails createdDetails = getTaskDetails(id);
+        publishTaskSearchUpsert(createdDetails);
+        return createdDetails;
     }
 
     @Transactional(readOnly = true)
@@ -265,7 +267,9 @@ public class TaskService {
         if (cur.status() != TaskStatus.COMPLETED && nextStatus == TaskStatus.COMPLETED) {
             recomputeDependentsAfterCompletion(id, now);
         }
-        return getTaskDetails(id);
+        TaskDetails updatedDetails = getTaskDetails(id);
+        publishTaskSearchUpsert(updatedDetails);
+        return updatedDetails;
     }
 
     @Transactional
@@ -317,6 +321,10 @@ public class TaskService {
                     rule.intervalValue(), rule.timezone(), followingDue, true, now, now));
         }
 
+        publishTaskSearchUpsert(getTaskDetails(id));
+        if (nextOccurrence != null) {
+            publishTaskSearchUpsert(getTaskDetails(nextOccurrence.id()));
+        }
         return new CompleteTaskResult(completed, nextOccurrence);
     }
 
@@ -348,7 +356,9 @@ public class TaskService {
                 }
             });
         }
-        return getTaskDetails(id);
+        TaskDetails reopenedDetails = getTaskDetails(id);
+        publishTaskSearchUpsert(reopenedDetails);
+        return reopenedDetails;
     }
 
     @Transactional
@@ -360,7 +370,9 @@ public class TaskService {
                 cur.dueAt(), cur.startAt(), cur.estimatedDurationMinutes(), cur.actualDurationMinutes(),
                 cur.categoryId(), cur.parentTaskId(), cur.sourceInboxItemId(), cur.position(),
                 cur.completedAt(), now, cur.createdAt(), now));
-        return getTaskDetails(id);
+        TaskDetails archivedDetails = getTaskDetails(id);
+        publishTaskSearchUpsert(archivedDetails);
+        return archivedDetails;
     }
 
     @Transactional
@@ -372,7 +384,9 @@ public class TaskService {
                 cur.dueAt(), cur.startAt(), cur.estimatedDurationMinutes(), cur.actualDurationMinutes(),
                 cur.categoryId(), cur.parentTaskId(), cur.sourceInboxItemId(), cur.position(),
                 cur.completedAt(), null, cur.createdAt(), now));
-        return getTaskDetails(id);
+        TaskDetails restoredDetails = getTaskDetails(id);
+        publishTaskSearchUpsert(restoredDetails);
+        return restoredDetails;
     }
 
     /**
@@ -391,6 +405,21 @@ public class TaskService {
         repository.deleteTaskById(id);
         eventPublisher.publishEvent(new DomainEntityEvents.SourceEntityDeletedEvent("TASK", id));
         eventPublisher.publishEvent(new DomainEntityEvents.SourceEntityDeletedEvent("TASK_DEADLINE", id));
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexRemoveEvent("TASK", id));
+    }
+
+    private void publishTaskSearchUpsert(TaskDetails details) {
+        Task t = details.task();
+        String catName = t.categoryId() != null
+                ? repository.findCategoryById(t.categoryId()).map(TaskCategory::name).orElse("")
+                : "";
+        String tagNames = details.tags().stream().map(TaskTag::name).reduce("", (a, b) -> (a + " " + b).trim());
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "TASK", t.id(), t.title(), t.description(),
+                (catName + " " + tagNames + " " + t.priority().name()).trim(),
+                catName, t.status().name(),
+                t.dueAt() != null ? t.dueAt().toString().substring(0, 10) : null,
+                t.archivedAt() != null, "tasks"));
     }
 
     /* Dependencies (DAG Cycle Detection + Auto Blocking/Unblocking) */

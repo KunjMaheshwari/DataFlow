@@ -25,6 +25,8 @@ import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +68,27 @@ public class ReminderService {
     private final SettingsService settingsService;
     private final NotificationAdapter notificationAdapter;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    public ReminderService(
+            ReminderRepository repository,
+            TaskService taskService,
+            CommitmentService commitmentService,
+            CalendarService calendarService,
+            SettingsService settingsService,
+            NotificationAdapter notificationAdapter,
+            Clock clock,
+            ApplicationEventPublisher eventPublisher) {
+        this.repository = repository;
+        this.taskService = taskService;
+        this.commitmentService = commitmentService;
+        this.calendarService = calendarService;
+        this.settingsService = settingsService;
+        this.notificationAdapter = notificationAdapter;
+        this.clock = clock;
+        this.eventPublisher = eventPublisher;
+    }
 
     public ReminderService(
             ReminderRepository repository,
@@ -75,13 +98,7 @@ public class ReminderService {
             SettingsService settingsService,
             NotificationAdapter notificationAdapter,
             Clock clock) {
-        this.repository = repository;
-        this.taskService = taskService;
-        this.commitmentService = commitmentService;
-        this.calendarService = calendarService;
-        this.settingsService = settingsService;
-        this.notificationAdapter = notificationAdapter;
-        this.clock = clock;
+        this(repository, taskService, commitmentService, calendarService, settingsService, notificationAdapter, clock, e -> {});
     }
 
     @Transactional
@@ -134,6 +151,7 @@ public class ReminderService {
                 now
         );
         repository.insert(reminder);
+        publishReminderSearchUpsert(reminder);
         log.info("Scheduled reminder (id={}, sourceType={}, scheduledAt={})", id, sourceType, cmd.scheduledAt());
         return reminder;
     }
@@ -191,6 +209,7 @@ public class ReminderService {
                 cur.createdAt(), now
         );
         repository.update(updated);
+        publishReminderSearchUpsert(updated);
         return updated;
     }
 
@@ -227,6 +246,7 @@ public class ReminderService {
                 cur.createdAt(), now
         );
         repository.update(snoozed);
+        publishReminderSearchUpsert(snoozed);
         log.info("Snoozed reminder (id={}, until={})", id, target);
         return snoozed;
     }
@@ -248,6 +268,7 @@ public class ReminderService {
                 cur.createdAt(), now
         );
         repository.update(dismissed);
+        publishReminderSearchUpsert(dismissed);
         log.info("Dismissed reminder (id={})", id);
         return dismissed;
     }
@@ -266,8 +287,17 @@ public class ReminderService {
                 cur.createdAt(), now
         );
         repository.update(cancelled);
+        publishReminderSearchUpsert(cancelled);
         log.info("Cancelled reminder (id={})", id);
         return cancelled;
+    }
+
+    private void publishReminderSearchUpsert(Reminder r) {
+        eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
+                "REMINDER", r.id(), r.title(), r.message(),
+                r.sourceType().name(), r.sourceType().name(), r.effectiveStatus().name(),
+                r.scheduledAt().toString().substring(0, 10),
+                r.status().isTerminal(), "calendar"));
     }
 
     /* Notification Center */
