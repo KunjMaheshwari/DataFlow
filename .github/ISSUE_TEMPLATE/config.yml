@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/KunjMaheshwari/DataFlow/blob/main/SECURITY.md
+    about: Please do not report security vulnerabilities publicly. Follow SECURITY.md.
+  - name: Documentation & Setup Guide
+    url: https://github.com/KunjMaheshwari/DataFlow/blob/main/DEVELOPMENT.md
+    about: Check DEVELOPMENT.md and README.md for macOS Apple Silicon build and troubleshooting guides.
