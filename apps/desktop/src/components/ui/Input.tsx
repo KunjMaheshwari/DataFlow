@@ -76,7 +76,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           value={value}
           className={cn(
             baseFieldClass,
-            "h-[var(--control-height-md)] pl-9 pr-14 text-[13px]",
+            "h-[var(--control-height-md)] pl-9 pr-14 text-[13px] [&::-webkit-search-cancel-button]:appearance-none",
             className
           )}
           {...props}
