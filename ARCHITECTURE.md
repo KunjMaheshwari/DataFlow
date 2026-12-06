@@ -244,3 +244,11 @@ Independent of binary backups, users can export their entire workspace to a plai
 
 - **Role:** Unified offline SQLite FTS5 search, deterministic ranking, composable filtering, recent search history, and reconciliation across all 11 entity types.
 - **Module Boundaries:** Feature modules publish `common.events.DomainEntityEvents.SearchIndexUpsertEvent` / `SearchIndexRemoveEvent` synchronously inside their transactions; `search` listens via `SearchIndexEventListener` and reconciles via application-layer services. Cross-module `infrastructure` access is blocked by `ModuleBoundaryArchTest`.
+
+---
+
+## 9. Phase 12 Intelligence, Analytics & Automation Modules
+
+- **Optional Local AI (`com.dayflow.zero.ai`):** Provider abstraction (`NoAiProvider` default + loopback-only `OllamaAiProvider`) backed by `settings.ai` in `app_settings`. Strictly read-only suggestions requiring user approval; zero cloud APIs.
+- **Productivity Analytics (`com.dayflow.zero.dashboard`):** Extends the dashboard module with deterministic, timezone/DST-aware SQLite aggregations (`/api/v1/analytics/*`). Zero AI involvement.
+- **Local Workflow Automation (`com.dayflow.zero.automation`):** Deterministic allowlisted rule engine listening to `DomainEntityEvents.AutomationTriggerEvent` with `ThreadLocal` recursion guards, persisted idempotency keys, approval gates, and auditable execution logs (`V9__local_automation.sql`). All infrastructure boundaries are enforced by `ModuleBoundaryArchTest` (`18/18` rules).

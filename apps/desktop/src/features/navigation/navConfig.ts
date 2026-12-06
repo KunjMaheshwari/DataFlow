@@ -9,6 +9,7 @@ import {
   Inbox,
   LayoutList,
   Settings,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -19,6 +20,7 @@ export type NavRouteId =
   | "commitments"
   | "calendar"
   | "planner"
+  | "automations"
   | "documents"
   | "personal-admin"
   | "analytics"
@@ -89,6 +91,15 @@ export const NAV_DESTINATIONS: NavDestination[] = [
     icon: LayoutList,
     description: "Guided daily planning and weekly review rituals.",
     roadmapPhase: "Phase 14",
+  },
+  {
+    id: "automations",
+    label: "Automations",
+    group: "planning",
+    groupLabel: "Planning",
+    icon: Workflow,
+    description: "Deterministic local workflow rules with approval gates and execution logs.",
+    roadmapPhase: "Phase 12",
   },
   {
     id: "documents",

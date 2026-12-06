@@ -17,6 +17,8 @@ import { ReminderProvider, useReminders } from "@/features/reminders/ReminderPro
 import { NotificationCenterDrawer } from "@/features/reminders/NotificationCenterDrawer";
 import { DocumentsView } from "@/features/documents/DocumentsView";
 import { PersonalAdminView } from "@/features/personal-admin/PersonalAdminView";
+import { AnalyticsView } from "@/features/analytics/AnalyticsView";
+import { AutomationsView } from "@/features/automation/AutomationsView";
 import { SettingsView } from "@/features/settings/SettingsView";
 import { ModulePlaceholderView } from "@/features/navigation/ModulePlaceholderView";
 import { GlobalSearchDialog } from "@/features/search/GlobalSearchDialog";
@@ -67,6 +69,10 @@ function OperationalWorkspace() {
           <DocumentsView />
         ) : activeRoute === "personal-admin" ? (
           <PersonalAdminView />
+        ) : activeRoute === "analytics" ? (
+          <AnalyticsView />
+        ) : activeRoute === "automations" ? (
+          <AutomationsView />
         ) : activeRoute === "settings" ? (
           <SettingsView />
         ) : (

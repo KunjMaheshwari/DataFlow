@@ -2,6 +2,7 @@ package com.dayflow.zero.system.domain;
 
 import com.dayflow.zero.common.ApiError;
 import com.dayflow.zero.common.DomainValidationException;
+import java.net.URI;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
@@ -21,7 +22,8 @@ public record ApplicationSettings(
         RegionalSettings regional,
         GeneralSettings general,
         NotificationSettings notifications,
-        ProductivitySettings productivity
+        ProductivitySettings productivity,
+        AiSettings ai
 ) {
     public static final int CURRENT_SCHEMA_VERSION = 1;
     public static final String STORAGE_PREFIX = "settings.";
@@ -31,7 +33,8 @@ public record ApplicationSettings(
         REGIONAL("regional"),
         GENERAL("general"),
         NOTIFICATIONS("notifications"),
-        PRODUCTIVITY("productivity");
+        PRODUCTIVITY("productivity"),
+        AI("ai");
 
         private final String slug;
 
@@ -51,7 +54,7 @@ public record ApplicationSettings(
             if (raw == null || raw.isBlank()) {
                 throw new DomainValidationException(
                         "Invalid settings category",
-                        "Settings category must be one of: appearance, regional, general, notifications, productivity.");
+                        "Settings category must be one of: appearance, regional, general, notifications, productivity, ai.");
             }
             String normalized = raw.trim().toLowerCase(Locale.ROOT);
             for (Category c : values()) {
@@ -61,7 +64,7 @@ public record ApplicationSettings(
             }
             throw new DomainValidationException(
                     "Unknown settings category",
-                    "Category '" + raw + "' is not supported. Allowed: appearance, regional, general, notifications, productivity.");
+                    "Category '" + raw + "' is not supported. Allowed: appearance, regional, general, notifications, productivity, ai.");
         }
     }
 
@@ -72,7 +75,8 @@ public record ApplicationSettings(
                 RegionalSettings.defaults(),
                 GeneralSettings.defaults(),
                 NotificationSettings.defaults(),
-                ProductivitySettings.defaults()
+                ProductivitySettings.defaults(),
+                AiSettings.defaults()
         );
     }
 
@@ -312,6 +316,90 @@ public record ApplicationSettings(
                 return LocalTime.parse(raw);
             } catch (DateTimeParseException e) {
                 return null;
+            }
+        }
+    }
+
+    /**
+     * Optional Local AI settings (Phase 12).
+     * Disabled by default; strictly enforces loopback-only endpoints to prevent cloud exfiltration / SSRF.
+     */
+    public record AiSettings(
+            boolean enabled,
+            String provider,
+            String ollamaEndpoint,
+            String model,
+            int timeoutSeconds
+    ) {
+        public static final Set<String> VALID_PROVIDERS = Set.of("none", "ollama");
+        public static final Set<String> LOOPBACK_HOSTS = Set.of("127.0.0.1", "localhost", "::1", "[::1]");
+        public static final int MIN_TIMEOUT_SECONDS = 2;
+        public static final int MAX_TIMEOUT_SECONDS = 120;
+        public static final String DEFAULT_OLLAMA_ENDPOINT = "http://127.0.0.1:11434";
+
+        public AiSettings {
+            if (provider == null || provider.isBlank()) {
+                provider = "none";
+            } else {
+                provider = provider.trim().toLowerCase(Locale.ROOT);
+            }
+            if (ollamaEndpoint == null || ollamaEndpoint.isBlank()) {
+                ollamaEndpoint = DEFAULT_OLLAMA_ENDPOINT;
+            } else {
+                ollamaEndpoint = ollamaEndpoint.trim().replaceAll("/+$", "");
+            }
+            model = model == null ? "" : model.trim();
+            if (timeoutSeconds == 0) {
+                timeoutSeconds = 30;
+            }
+
+            List<ApiError.FieldErrorDetail> errors = new ArrayList<>();
+            if (!VALID_PROVIDERS.contains(provider)) {
+                errors.add(new ApiError.FieldErrorDetail("provider", "Must be one of: " + VALID_PROVIDERS));
+            }
+            if (!isValidLoopbackEndpoint(ollamaEndpoint)) {
+                errors.add(new ApiError.FieldErrorDetail(
+                        "ollamaEndpoint",
+                        "AI endpoint must be a valid local loopback HTTP(S) URL (127.0.0.1, localhost, or ::1). Cloud URLs are not permitted."));
+            }
+            if (model.length() > 120 || model.matches(".*[\\p{Cntrl}].*")) {
+                errors.add(new ApiError.FieldErrorDetail("model", "Model name must be <= 120 printable characters."));
+            }
+            if (timeoutSeconds < MIN_TIMEOUT_SECONDS || timeoutSeconds > MAX_TIMEOUT_SECONDS) {
+                errors.add(new ApiError.FieldErrorDetail(
+                        "timeoutSeconds",
+                        "Must be between " + MIN_TIMEOUT_SECONDS + " and " + MAX_TIMEOUT_SECONDS + " seconds."));
+            }
+            if (!errors.isEmpty()) {
+                throw new DomainValidationException("Invalid AI settings", "AI settings failed validation.", errors);
+            }
+        }
+
+        public static AiSettings defaults() {
+            return new AiSettings(false, "none", DEFAULT_OLLAMA_ENDPOINT, "", 30);
+        }
+
+        public static boolean isValidLoopbackEndpoint(String raw) {
+            if (raw == null || raw.isBlank() || raw.length() > 200) {
+                return false;
+            }
+            try {
+                URI uri = URI.create(raw);
+                String scheme = uri.getScheme();
+                String host = uri.getHost();
+                if (scheme == null || host == null) {
+                    return false;
+                }
+                String lowerScheme = scheme.toLowerCase(Locale.ROOT);
+                if (!"http".equals(lowerScheme) && !"https".equals(lowerScheme)) {
+                    return false;
+                }
+                if (uri.getUserInfo() != null) {
+                    return false;
+                }
+                return LOOPBACK_HOSTS.contains(host.toLowerCase(Locale.ROOT));
+            } catch (Exception e) {
+                return false;
             }
         }
     }

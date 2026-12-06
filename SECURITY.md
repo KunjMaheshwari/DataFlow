@@ -107,3 +107,11 @@ Security issues should be reported privately via the repository's Security Advis
 - **Sensitive Field Exclusion:** Policy numbers, serial numbers, document identification numbers, payment methods/references, vault filesystem paths, and raw binary contents are excluded from `search_index` and `search_metadata`.
 - **Safe FTS5 Query Construction:** User input is bounded (200 chars), stripped of control characters, and token-quoted so FTS5 operators cannot be injected; all SQL queries are strictly parameterized.
 - **Local-Only History:** Recent search queries stay local in SQLite (`search_recent_queries`), are bounded to 15 entries, and can be cleared anytime.
+
+---
+
+## Optional Local AI & Local Workflow Automation Security (Phase 12)
+
+- **Loopback-Only AI Enforcement (SSRF Prevention):** `AiSettings` and `OllamaHttpClient` reject any endpoint outside `127.0.0.1`, `localhost`, or `[::1]` with HTTP `400`. Cloud AI APIs and automatic model downloads are prohibited.
+- **Prompt-Injection Defenses & Read-Only AI:** All untrusted inbox, document, and user inputs are sanitized, length-bounded, and framed inside `<UNTRUSTED_USER_DATA>` delimiters; Local AI performs zero autonomous writes and never receives auth tokens, vault paths, or sensitive identifiers (`policyNumber`, `serialNumber`, `documentNumber`, `paymentMethod`).
+- **Safe Deterministic Automation:** No JavaScript, shell commands, raw SQL, payments, or file deletion are permitted. All triggers, condition fields/operators, and actions are allowlisted enums; consequential actions require explicit user approval (`PENDING_APPROVAL` → `/approve`), and recursion/duplicate guards prevent uncontrolled chains.

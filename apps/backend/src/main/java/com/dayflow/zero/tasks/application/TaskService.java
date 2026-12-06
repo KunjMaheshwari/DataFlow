@@ -152,6 +152,13 @@ public class TaskService {
         }
         TaskDetails createdDetails = getTaskDetails(id);
         publishTaskSearchUpsert(createdDetails);
+        eventPublisher.publishEvent(new DomainEntityEvents.AutomationTriggerEvent(
+                "TASK_CREATED", "TASK", task.id(),
+                java.util.Map.of(
+                        "title", task.title(),
+                        "TASK_PRIORITY", task.priority().name(),
+                        "TASK_STATUS", task.status().name()),
+                "created"));
         return createdDetails;
     }
 
@@ -322,6 +329,13 @@ public class TaskService {
         }
 
         publishTaskSearchUpsert(getTaskDetails(id));
+        eventPublisher.publishEvent(new DomainEntityEvents.AutomationTriggerEvent(
+                "TASK_COMPLETED", "TASK", id,
+                java.util.Map.of(
+                        "title", cur.title(),
+                        "TASK_PRIORITY", cur.priority().name(),
+                        "TASK_STATUS", "COMPLETED"),
+                "completed-" + now.toEpochMilli()));
         if (nextOccurrence != null) {
             publishTaskSearchUpsert(getTaskDetails(nextOccurrence.id()));
         }

@@ -47,4 +47,16 @@ public final class DomainEntityEvents {
             String entityType,
             String entityId
     ) {}
+
+    /**
+     * Lightweight intra-process domain trigger event for Local Workflow Automation (Phase 12).
+     * Never carries sensitive identifiers or executable payloads.
+     */
+    public record AutomationTriggerEvent(
+            String triggerType,
+            String entityType,
+            String entityId,
+            java.util.Map<String, Object> attributes,
+            String idempotencySuffix
+    ) {}
 }

@@ -297,3 +297,15 @@ Key secondary indexes defined in `V1__init_schema.sql`:
 | :--- | :--- | :--- |
 | `search_metadata` | Derived non-sensitive filter/display metadata paired 1:1 with FTS5 `search_index` across all 11 entity types | `PRIMARY KEY (entity_type, entity_id)`, `idx_search_meta_type_archived`, `idx_search_meta_status`, `idx_search_meta_category`, `idx_search_meta_date` |
 | `search_recent_queries` | Local bounded recent search history (max 15 queries) | `UNIQUE COLLATE NOCASE` on `query_text`, `idx_search_recent_last_used` |
+
+---
+
+## 8. Phase 12 Tables (`V9__local_automation.sql`)
+
+| Table | Purpose | Key Indexes |
+| :--- | :--- | :--- |
+| `automation_rules` | Deterministic local workflow rules (`trigger_type`, `conditions_json`, `actions_json`, `requires_approval`, run stats) | `idx_automation_rules_trigger` (`enabled`, `trigger_type`) |
+| `automation_executions` | Auditable execution history (`AUTOMATIC`, `MANUAL_TEST`, `APPROVAL_CONFIRMED`; `SUCCEEDED`, `PENDING_APPROVAL`, `FAILED`, `SKIPPED`, `REJECTED`) | `idx_automation_exec_rule`, `idx_automation_exec_status` |
+| `automation_idempotency_keys` | Deduplication keys preventing duplicate automatic rule executions | `PRIMARY KEY (idempotency_key)` |
+
+*(Optional Local AI configuration is stored in existing `app_settings` under `settings.ai`; Productivity Analytics uses read-only SQL aggregations over existing authoritative tables.)*

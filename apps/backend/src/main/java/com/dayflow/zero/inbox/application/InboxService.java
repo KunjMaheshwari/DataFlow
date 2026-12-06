@@ -123,6 +123,12 @@ public class InboxService {
         );
         repository.insert(item);
         publishInboxSearchUpsert(item);
+        eventPublisher.publishEvent(new DomainEntityEvents.AutomationTriggerEvent(
+                "INBOX_ITEM_READY_FOR_REVIEW", "INBOX_ITEM", item.id(),
+                java.util.Map.of(
+                        "title", item.title(),
+                        "INBOX_PROCESSING_STATUS", item.processingStatus().name()),
+                "ready"));
         log.info("Captured text inbox item (id={})", item.id());
         return item;
     }

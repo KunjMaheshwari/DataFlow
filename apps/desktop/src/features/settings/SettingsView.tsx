@@ -10,6 +10,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Sliders,
+  Sparkles,
   User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -25,10 +26,13 @@ import { useReminders } from "@/features/reminders/ReminderProvider";
 import { ProfileSection } from "@/features/settings/ProfileSection";
 import type {
   AccentColor,
+  AiConnectionTestResponse,
+  AiSettings,
   ApplicationSettings,
   DensityMode,
   SettingsCategory,
 } from "@/lib/api/client";
+import { DEFAULT_APPLICATION_SETTINGS } from "@/lib/api/client";
 
 type SettingsSectionId =
   | "profile"
@@ -37,6 +41,7 @@ type SettingsSectionId =
   | "regional"
   | "notifications"
   | "productivity"
+  | "ai"
   | "data"
   | "about";
 
@@ -47,6 +52,7 @@ const SECTIONS: Array<{ id: SettingsSectionId; label: string; icon: typeof User 
   { id: "regional", label: "Regional", icon: Globe },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "productivity", label: "Productivity", icon: Clock },
+  { id: "ai", label: "Local AI", icon: Sparkles },
   { id: "data", label: "Data & Storage", icon: Database },
   { id: "about", label: "About", icon: Info },
 ];
@@ -105,6 +111,11 @@ export function SettingsView() {
   const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<"all" | SettingsCategory | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [aiTesting, setAiTesting] = useState(false);
+  const [aiTestResult, setAiTestResult] = useState<AiConnectionTestResponse | null>(null);
+
+  const draftAi: AiSettings = draft.ai ?? DEFAULT_APPLICATION_SETTINGS.ai!;
+  const savedAi: AiSettings = settings.ai ?? DEFAULT_APPLICATION_SETTINGS.ai!;
 
   useEffect(() => {
     setDraft(settings);
@@ -122,13 +133,16 @@ export function SettingsView() {
     section === "general" ||
     section === "regional" ||
     section === "notifications" ||
-    section === "productivity"
+    section === "productivity" ||
+    section === "ai"
       ? section
       : null;
 
   const isCategoryDirty =
     activeCategory != null &&
-    JSON.stringify(draft[activeCategory]) !== JSON.stringify(settings[activeCategory]);
+    (activeCategory === "ai"
+      ? JSON.stringify(draftAi) !== JSON.stringify(savedAi)
+      : JSON.stringify(draft[activeCategory]) !== JSON.stringify(settings[activeCategory]));
 
   const hasUnsavedChanges = section === "profile" ? profileDirty : isCategoryDirty;
 
@@ -145,7 +159,8 @@ export function SettingsView() {
   const handleSaveCategory = async (category: SettingsCategory) => {
     setSaveError(null);
     try {
-      await updateCategory(category, draft[category]);
+      const payload = category === "ai" ? draftAi : draft[category];
+      await updateCategory(category, payload as never);
       notify({
         title: "Settings saved",
         description: `Your ${category} preferences are persisted locally in SQLite.`,
@@ -155,6 +170,28 @@ export function SettingsView() {
       const msg = err instanceof Error ? err.message : "Failed to save settings.";
       setSaveError(msg);
       notify({ title: "Validation error", description: msg, tone: "error" });
+    }
+  };
+
+  const handleTestAiConnection = async () => {
+    if (!runtime.apiClient?.testAiConnection) return;
+    setAiTesting(true);
+    try {
+      const res = await runtime.apiClient.testAiConnection({
+        ollamaEndpoint: draftAi.ollamaEndpoint,
+        model: draftAi.model,
+      });
+      setAiTestResult(res);
+      notify({
+        title: res.reachable ? "Local Ollama reachable" : "Ollama unreachable",
+        description: res.message,
+        tone: res.reachable ? "success" : "warning",
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Connection test failed.";
+      notify({ title: "Connection test failed", description: msg, tone: "error" });
+    } finally {
+      setAiTesting(false);
     }
   };
 
@@ -1075,6 +1112,194 @@ export function SettingsView() {
                     </div>
                   </Card>
                 )}
+              </div>
+            )}
+
+            {section === "ai" && (
+              <div className="max-w-2xl space-y-4">
+                <Card padding="md" className="space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <SectionHeader
+                      title="Optional Local AI (Ollama)"
+                      meta="100% optional, local-only intelligence. DayFlow Zero works completely offline with AI disabled."
+                    />
+                    <Badge tone={draftAi.enabled ? "success" : "neutral"}>
+                      {draftAi.enabled ? "Enabled (Local)" : "Disabled"}
+                    </Badge>
+                  </div>
+
+                  <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3 flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+                    <ShieldCheck size={15} className="text-[var(--status-success)] mt-0.5 shrink-0" />
+                    <p>
+                      <strong>Privacy Guarantee:</strong> Only loopback Ollama endpoints
+                      (<code className="font-mono">127.0.0.1</code> / <code className="font-mono">localhost</code>)
+                      are permitted. No cloud AI APIs, no automatic model downloads, no autonomous writes, and
+                      sensitive identifiers (policy/serial/document numbers, vault paths, tokens) are never sent.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between py-2 border-b border-[var(--border-subtle)]">
+                    <div>
+                      <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                        Enable Optional Local AI
+                      </p>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        Disabled by default. Turn on only if you run Ollama locally.
+                      </p>
+                    </div>
+                    <Switch
+                      id="ai-enabled-switch"
+                      checked={draftAi.enabled}
+                      onChange={(enabled) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          ai: {
+                            ...draftAi,
+                            enabled,
+                            provider: enabled && draftAi.provider === "none" ? "ollama" : draftAi.provider,
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                        Provider
+                      </label>
+                      <Select
+                        value={draftAi.provider}
+                        options={[
+                          { value: "none", label: "None (Disabled)" },
+                          { value: "ollama", label: "Ollama (Local Runtime)" },
+                        ]}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            ai: { ...draftAi, provider: e.target.value as "none" | "ollama" },
+                          }))
+                        }
+                        aria-label="AI Provider"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                        Request Timeout (seconds)
+                      </label>
+                      <Input
+                        type="number"
+                        min={2}
+                        max={120}
+                        value={draftAi.timeoutSeconds}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            ai: { ...draftAi, timeoutSeconds: Number(e.target.value) || 30 },
+                          }))
+                        }
+                        aria-label="AI Request Timeout"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                      Local Ollama Endpoint
+                    </label>
+                    <Input
+                      value={draftAi.ollamaEndpoint}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          ai: { ...draftAi, ollamaEndpoint: e.target.value },
+                        }))
+                      }
+                      placeholder="http://127.0.0.1:11434"
+                      aria-label="Local Ollama Endpoint"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                      Model Name
+                    </label>
+                    <Input
+                      value={draftAi.model}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          ai: { ...draftAi, model: e.target.value },
+                        }))
+                      }
+                      placeholder="e.g., llama3.2:latest (installed manually via ollama pull)"
+                      aria-label="Local AI Model"
+                    />
+                    {aiTestResult && aiTestResult.availableModels.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {aiTestResult.availableModels.map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() =>
+                              setDraft((prev) => ({ ...prev, ai: { ...draftAi, model: m } }))
+                            }
+                            className="px-2 py-0.5 text-[11px] rounded-[var(--radius-pill)] bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          >
+                            {m}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {aiTestResult && (
+                    <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3 text-xs space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-[var(--text-primary)]">
+                          Connection Diagnostics
+                        </span>
+                        <Badge tone={aiTestResult.reachable ? "success" : "warning"}>
+                          {aiTestResult.reachable ? `Reachable (${aiTestResult.latencyMs}ms)` : "Unreachable"}
+                        </Badge>
+                      </div>
+                      <p className="text-[var(--text-secondary)]">{aiTestResult.message}</p>
+                    </div>
+                  )}
+
+                  {saveError && (
+                    <p className="text-xs text-[var(--status-error)]">{saveError}</p>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handleTestAiConnection()}
+                        disabled={aiTesting}
+                      >
+                        {aiTesting ? "Testing..." : "Test Connection"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setResetTarget("ai")}
+                      >
+                        <RotateCcw size={13} />
+                        Clear Configuration
+                      </Button>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={saving || !isCategoryDirty}
+                      onClick={() => void handleSaveCategory("ai")}
+                    >
+                      {saving ? "Saving..." : "Save AI Settings"}
+                    </Button>
+                  </div>
+                </Card>
               </div>
             )}
 

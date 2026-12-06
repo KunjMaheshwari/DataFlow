@@ -161,6 +161,12 @@ public class DocumentService {
 
             DocumentSummary summary = repository.findSummaryById(docId).orElseThrow();
             publishDocumentSearchUpsert(summary, extraction.extractedText());
+            eventPublisher.publishEvent(new DomainEntityEvents.AutomationTriggerEvent(
+                    "DOCUMENT_ADDED", "DOCUMENT", docId,
+                    java.util.Map.of(
+                            "title", summary.displayName(),
+                            "DOCUMENT_CATEGORY", summary.categoryName() != null ? summary.categoryName() : ""),
+                    "added"));
 
             log.info("Imported library document (id={}, format={}, sizeBytes={})",
                     docId, validated.format(), validated.byteSize());

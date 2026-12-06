@@ -123,14 +123,23 @@ public class InboxProcessingExecutor {
                     result.errorMessage(),
                     clock.instant()
             );
-            repository.findById(itemId).ifPresent(updated ->
+            repository.findById(itemId).ifPresent(updated -> {
                     eventPublisher.publishEvent(new DomainEntityEvents.SearchIndexUpsertEvent(
                             "INBOX_ITEM", updated.id(), updated.title(),
                             updated.extractedText() != null ? updated.extractedText() : "",
                             updated.captureType().name() + " " + updated.processingStatus().name(),
                             updated.captureType().name(), updated.processingStatus().name(),
                             updated.capturedAt().toString().substring(0, 10),
-                            updated.archivedAt() != null, "inbox")));
+                            updated.archivedAt() != null, "inbox"));
+                    if (updated.processingStatus() == ProcessingStatus.READY_FOR_REVIEW) {
+                        eventPublisher.publishEvent(new DomainEntityEvents.AutomationTriggerEvent(
+                                "INBOX_ITEM_READY_FOR_REVIEW", "INBOX_ITEM", updated.id(),
+                                java.util.Map.of(
+                                        "title", updated.title(),
+                                        "INBOX_PROCESSING_STATUS", updated.processingStatus().name()),
+                                "ready"));
+                    }
+            });
             log.info("Completed inbox extraction (id={}, type={}, status={})",
                     itemId, item.captureType(), result.status());
         } catch (Exception e) {

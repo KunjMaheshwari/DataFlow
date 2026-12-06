@@ -153,6 +153,13 @@ public class CommitmentService {
         );
         repository.insert(commitment);
         publishCommitmentSearchUpsert(commitment);
+        eventPublisher.publishEvent(new DomainEntityEvents.AutomationTriggerEvent(
+                "COMMITMENT_CREATED", "COMMITMENT", commitment.id(),
+                java.util.Map.of(
+                        "title", commitment.title(),
+                        "COMMITMENT_TYPE", commitment.commitmentType().name(),
+                        "COMMITMENT_STATUS", commitment.status().name()),
+                "created"));
         log.info("Created commitment (id={}, type={})", id, commitment.commitmentType());
         Instant anchor = commitment.dueAt() != null ? commitment.dueAt() : commitment.startsAt();
         if (anchor != null) {

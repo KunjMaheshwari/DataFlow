@@ -2,6 +2,7 @@ package com.dayflow.zero.system.application;
 
 import com.dayflow.zero.common.DomainValidationException;
 import com.dayflow.zero.system.domain.ApplicationSettings;
+import com.dayflow.zero.system.domain.ApplicationSettings.AiSettings;
 import com.dayflow.zero.system.domain.ApplicationSettings.AppearanceSettings;
 import com.dayflow.zero.system.domain.ApplicationSettings.Category;
 import com.dayflow.zero.system.domain.ApplicationSettings.GeneralSettings;
@@ -54,7 +55,8 @@ public class SettingsService {
                 readOrDefault(raw, Category.REGIONAL, RegionalSettings.class, RegionalSettings.defaults()),
                 readOrDefault(raw, Category.GENERAL, GeneralSettings.class, GeneralSettings.defaults()),
                 readOrDefault(raw, Category.NOTIFICATIONS, NotificationSettings.class, NotificationSettings.defaults()),
-                readOrDefault(raw, Category.PRODUCTIVITY, ProductivitySettings.class, ProductivitySettings.defaults())
+                readOrDefault(raw, Category.PRODUCTIVITY, ProductivitySettings.class, ProductivitySettings.defaults()),
+                readOrDefault(raw, Category.AI, AiSettings.class, AiSettings.defaults())
         );
     }
 
@@ -67,6 +69,7 @@ public class SettingsService {
             case GENERAL -> all.general();
             case NOTIFICATIONS -> all.notifications();
             case PRODUCTIVITY -> all.productivity();
+            case AI -> all.ai();
         };
     }
 
@@ -85,6 +88,7 @@ public class SettingsService {
             case GENERAL -> mergeGeneral(current.general(), patch);
             case NOTIFICATIONS -> mergeNotifications(current.notifications(), patch);
             case PRODUCTIVITY -> mergeProductivity(current.productivity(), patch);
+            case AI -> mergeAi(current.ai(), patch);
         };
 
         try {
@@ -174,6 +178,17 @@ public class SettingsService {
                 stringListOr(p, "workingDays", cur.workingDays()),
                 intOr(p, "dailyPlanningDurationMinutes", cur.dailyPlanningDurationMinutes()),
                 strOr(p, "defaultTaskPriority", cur.defaultTaskPriority())
+        );
+    }
+
+    private AiSettings mergeAi(AiSettings cur, JsonNode p) {
+        rejectUnknownFields(p, Set.of("enabled", "provider", "ollamaEndpoint", "model", "timeoutSeconds"));
+        return new AiSettings(
+                boolOr(p, "enabled", cur.enabled()),
+                strOr(p, "provider", cur.provider()),
+                strOr(p, "ollamaEndpoint", cur.ollamaEndpoint()),
+                strOr(p, "model", cur.model()),
+                intOr(p, "timeoutSeconds", cur.timeoutSeconds())
         );
     }
 

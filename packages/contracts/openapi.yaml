@@ -1996,6 +1996,263 @@ paths:
         "200":
           description: Reconciliation summary
 
+  /api/v1/ai/status:
+    get:
+      operationId: getAiStatus
+      tags: [ai]
+      summary: Optional Local AI availability and configuration status (disabled by default)
+      responses:
+        "200":
+          description: Local AI status
+
+  /api/v1/ai/test-connection:
+    post:
+      operationId: testAiConnection
+      tags: [ai]
+      summary: Test connectivity to local loopback Ollama runtime
+      responses:
+        "200":
+          description: Local Ollama connection test result
+
+  /api/v1/ai/cancel/{requestId}:
+    post:
+      operationId: cancelAiRequest
+      tags: [ai]
+      summary: Cancel an in-flight local AI inference request
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cancellation result
+
+  /api/v1/ai/inbox/{itemId}/assist:
+    post:
+      operationId: assistInboxItem
+      tags: [ai]
+      summary: Generate read-only local AI suggestions for a Smart Inbox item (requires user approval)
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Structured inbox suggestions
+
+  /api/v1/ai/documents/{documentId}/assist:
+    post:
+      operationId: assistDocument
+      tags: [ai]
+      summary: Summarize, query, or extract key points from an explicitly selected document locally
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Document intelligence response
+
+  /api/v1/ai/ask:
+    post:
+      operationId: askWorkspaceAi
+      tags: [ai]
+      summary: Ask natural-language questions over scoped local DayFlow Zero summaries
+      responses:
+        "200":
+          description: Read-only natural-language answer
+
+  /api/v1/ai/plan:
+    post:
+      operationId: suggestDailyPlan
+      tags: [ai]
+      summary: Generate read-only daily planning and priority suggestions (requires user approval)
+      responses:
+        "200":
+          description: Daily planning suggestions
+
+  /api/v1/analytics/overview:
+    get:
+      operationId: getAnalyticsOverview
+      tags: [analytics]
+      summary: Deterministic productivity overview from persisted SQLite domain records
+      responses:
+        "200":
+          description: Analytics overview
+
+  /api/v1/analytics/daily:
+    get:
+      operationId: getDailyAnalytics
+      tags: [analytics]
+      summary: Timezone-aware daily productivity metrics
+      responses:
+        "200":
+          description: Daily analytics
+
+  /api/v1/analytics/weekly:
+    get:
+      operationId: getWeeklyAnalytics
+      tags: [analytics]
+      summary: Timezone-aware 7-day productivity trend
+      responses:
+        "200":
+          description: Weekly analytics
+
+  /api/v1/analytics/monthly:
+    get:
+      operationId: getMonthlyAnalytics
+      tags: [analytics]
+      summary: Timezone-aware monthly productivity metrics and previous-month comparison
+      responses:
+        "200":
+          description: Monthly analytics
+
+  /api/v1/analytics/insights:
+    get:
+      operationId: getAnalyticsInsights
+      tags: [analytics]
+      summary: Deterministic productivity insights (peak day, avg completion time, overdue categories, workload)
+      responses:
+        "200":
+          description: Productivity insights
+
+  /api/v1/automations/metadata:
+    get:
+      operationId: getAutomationMetadata
+      tags: [automation]
+      summary: Allowlisted triggers, condition fields, operators, and safe action types
+      responses:
+        "200":
+          description: Automation metadata
+
+  /api/v1/automations/rules:
+    get:
+      operationId: listAutomationRules
+      tags: [automation]
+      summary: List all local workflow automation rules
+      responses:
+        "200":
+          description: Rule list
+    post:
+      operationId: createAutomationRule
+      tags: [automation]
+      summary: Create a validated deterministic local automation rule
+      responses:
+        "201":
+          description: Created rule
+
+  /api/v1/automations/rules/{id}:
+    get:
+      operationId: getAutomationRule
+      tags: [automation]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Rule details
+    patch:
+      operationId: updateAutomationRule
+      tags: [automation]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated rule
+    delete:
+      operationId: deleteAutomationRule
+      tags: [automation]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted rule
+
+  /api/v1/automations/rules/{id}/toggle:
+    post:
+      operationId: toggleAutomationRule
+      tags: [automation]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Toggled rule
+
+  /api/v1/automations/rules/{id}/test:
+    post:
+      operationId: testAutomationRule
+      tags: [automation]
+      summary: Execute a manual dry-run or live test against an automation rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Test execution record
+
+  /api/v1/automations/executions:
+    get:
+      operationId: listAutomationExecutions
+      tags: [automation]
+      summary: Paginated execution history for local workflow automations
+      responses:
+        "200":
+          description: Execution page
+
+  /api/v1/automations/executions/{id}/approve:
+    post:
+      operationId: approveAutomationExecution
+      tags: [automation]
+      summary: Explicitly confirm and run a PENDING_APPROVAL automation execution
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Approved execution result
+
+  /api/v1/automations/executions/{id}/reject:
+    post:
+      operationId: rejectAutomationExecution
+      tags: [automation]
+      summary: Reject a PENDING_APPROVAL automation execution
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Rejected execution record
+
 components:
   securitySchemes:
     SessionTokenAuth:

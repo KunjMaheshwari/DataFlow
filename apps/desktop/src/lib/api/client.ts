@@ -43,7 +43,8 @@ export type SettingsCategory =
   | "regional"
   | "general"
   | "notifications"
-  | "productivity";
+  | "productivity"
+  | "ai";
 
 export interface AppearanceSettings {
   theme: "light" | "dark" | "system";
@@ -88,6 +89,14 @@ export interface ProductivitySettings {
   defaultTaskPriority: "low" | "medium" | "high" | "urgent";
 }
 
+export interface AiSettings {
+  enabled: boolean;
+  provider: "none" | "ollama";
+  ollamaEndpoint: string;
+  model: string;
+  timeoutSeconds: number;
+}
+
 export interface ApplicationSettings {
   schemaVersion: number;
   appearance: AppearanceSettings;
@@ -95,6 +104,7 @@ export interface ApplicationSettings {
   general: GeneralSettings;
   notifications: NotificationSettings;
   productivity: ProductivitySettings;
+  ai?: AiSettings;
 }
 
 export interface SettingsCategoryMap {
@@ -103,6 +113,7 @@ export interface SettingsCategoryMap {
   general: GeneralSettings;
   notifications: NotificationSettings;
   productivity: ProductivitySettings;
+  ai: AiSettings;
 }
 
 export interface ResetSettingsResponse {
@@ -648,6 +659,37 @@ export interface SystemApiClient {
   clearRecentSearches?(): Promise<void>;
   getSearchSuggestions?(): Promise<SearchSuggestionsResponse>;
   reindexGlobalSearch?(): Promise<{ indexedCount: number; durationMs: number }>;
+  /* Optional Local AI (Phase 12) */
+  getAiStatus?(): Promise<AiStatusResponse>;
+  testAiConnection?(payload?: { ollamaEndpoint?: string; model?: string }): Promise<AiConnectionTestResponse>;
+  cancelAiRequest?(requestId: string): Promise<{ requestId: string; cancelled: boolean }>;
+  assistInboxItem?(itemId: string, requestId?: string): Promise<InboxAssistResponse>;
+  assistDocument?(
+    documentId: string,
+    payload?: { mode?: "summarize" | "ask" | "extract" | "description"; question?: string; requestId?: string }
+  ): Promise<DocumentAssistResponse>;
+  askWorkspaceAi?(payload: { question: string; timezone?: string; requestId?: string }): Promise<NaturalLanguageAskResponse>;
+  suggestDailyPlan?(payload?: { timezone?: string; requestId?: string }): Promise<PlanningAssistResponse>;
+  /* Productivity Analytics (Phase 12) */
+  getAnalyticsOverview?(timezone?: string): Promise<AnalyticsOverviewResponse>;
+  getDailyAnalytics?(params?: { date?: string; timezone?: string }): Promise<DailyAnalyticsResponse>;
+  getWeeklyAnalytics?(params?: { endDate?: string; timezone?: string }): Promise<WeeklyAnalyticsResponse>;
+  getMonthlyAnalytics?(params?: { month?: string; timezone?: string }): Promise<MonthlyAnalyticsResponse>;
+  getAnalyticsInsights?(timezone?: string): Promise<ProductivityInsightsResponse>;
+  /* Local Workflow Automation (Phase 12) */
+  getAutomationMetadata?(): Promise<AutomationMetadataResponse>;
+  listAutomationRules?(): Promise<AutomationRuleItem[]>;
+  createAutomationRule?(payload: SaveAutomationRulePayload): Promise<AutomationRuleItem>;
+  updateAutomationRule?(id: string, payload: SaveAutomationRulePayload): Promise<AutomationRuleItem>;
+  toggleAutomationRule?(id: string, enabled: boolean): Promise<AutomationRuleItem>;
+  deleteAutomationRule?(id: string): Promise<void>;
+  testAutomationRule?(
+    id: string,
+    payload?: { entityType?: string; entityId?: string; sampleAttributes?: Record<string, unknown>; dryRun?: boolean }
+  ): Promise<AutomationExecutionItem>;
+  listAutomationExecutions?(params?: { ruleId?: string; status?: string; page?: number; size?: number }): Promise<AdminPageResponse<AutomationExecutionItem>>;
+  approveAutomationExecution?(id: string): Promise<AutomationExecutionItem>;
+  rejectAutomationExecution?(id: string): Promise<AutomationExecutionItem>;
 }
 
 export interface DashboardDailySummary {
@@ -1312,6 +1354,213 @@ export interface SearchSuggestionsResponse {
   categories: string[];
 }
 
+/* Optional Local AI (Phase 12) */
+export interface AiStatusResponse {
+  enabled: boolean;
+  provider: string;
+  available: boolean;
+  reachable: boolean;
+  endpoint: string;
+  selectedModel: string;
+  availableModels: string[];
+  message: string;
+}
+
+export interface AiConnectionTestResponse {
+  reachable: boolean;
+  modelAvailable: boolean;
+  endpoint: string;
+  selectedModel: string;
+  availableModels: string[];
+  latencyMs: number;
+  message: string;
+}
+
+export interface InboxAssistResponse {
+  aiEnabled: boolean;
+  available: boolean;
+  requestId: string;
+  summary: string;
+  suggestedClassification: string;
+  suggestedCategory: string;
+  suggestedCommitmentType: string;
+  suggestedTasks: Array<{ title: string; priority: string; dueDate: string }>;
+  suggestedDeadlines: Array<{ label: string; date: string }>;
+  requiresApproval: boolean;
+  disclaimer: string;
+  message: string;
+}
+
+export interface DocumentAssistResponse {
+  aiEnabled: boolean;
+  available: boolean;
+  requestId: string;
+  mode: string;
+  summary: string;
+  answer: string;
+  suggestedDescription: string;
+  keyPoints: string[];
+  disclaimer: string;
+  message: string;
+}
+
+export interface NaturalLanguageAskResponse {
+  aiEnabled: boolean;
+  available: boolean;
+  requestId: string;
+  question: string;
+  answer: string;
+  referencedSources: string[];
+  disclaimer: string;
+  message: string;
+}
+
+export interface PlanningAssistResponse {
+  aiEnabled: boolean;
+  available: boolean;
+  requestId: string;
+  dailyPriorities: string[];
+  taskOrdering: string[];
+  scheduleImprovements: string[];
+  potentialConflicts: string[];
+  durationSuggestions: Array<{ taskTitle: string; suggestedMinutes: number; rationale: string }>;
+  requiresApproval: boolean;
+  disclaimer: string;
+  message: string;
+}
+
+/* Productivity Analytics (Phase 12) */
+export interface AnalyticsOverviewResponse {
+  timezone: string;
+  totalTasks: number;
+  completedTasks: number;
+  pendingTasks: number;
+  overdueTasks: number;
+  completionPercentage: number;
+  activeCommitments: number;
+  upcomingObligations: number;
+  hasData: boolean;
+}
+
+export interface DailyAnalyticsResponse {
+  date: string;
+  timezone: string;
+  tasksCompletedToday: number;
+  tasksCreatedToday: number;
+  tasksOverdueToday: number;
+  commitmentsDueToday: number;
+  completionRate: number;
+  hasData: boolean;
+}
+
+export interface AnalyticsTrendPoint {
+  date: string;
+  label: string;
+  tasksCompleted: number;
+  tasksCreated: number;
+  overdueTasks: number;
+  commitmentsCompleted: number;
+}
+
+export interface WeeklyAnalyticsResponse {
+  fromDate: string;
+  toDate: string;
+  timezone: string;
+  totalCompleted: number;
+  totalCreated: number;
+  totalCommitmentsCompleted: number;
+  days: AnalyticsTrendPoint[];
+  hasData: boolean;
+}
+
+export interface MonthlyAnalyticsResponse {
+  month: string;
+  fromDate: string;
+  toDate: string;
+  timezone: string;
+  tasksCompleted: number;
+  tasksCreated: number;
+  completionPercentage: number;
+  outstandingCommitments: number;
+  previousMonthCompleted: number;
+  changeVsPreviousMonthPercent: number;
+  weeklyTrend: AnalyticsTrendPoint[];
+  hasData: boolean;
+}
+
+export interface ProductivityInsightsResponse {
+  timezone: string;
+  sufficientData: boolean;
+  mostProductiveDay: string | null;
+  mostProductiveDayCount: number;
+  averageCompletionHours: number | null;
+  frequentlyOverdueCategories: Array<{ categoryName: string; count: number }>;
+  workloadDistribution: Array<{ priority: string; count: number }>;
+  trendSummary: string;
+  emptyStateMessage: string | null;
+}
+
+/* Local Workflow Automation (Phase 12) */
+export interface AutomationCondition {
+  field: string;
+  operator: string;
+  value: string;
+}
+
+export interface AutomationAction {
+  type: string;
+  params: Record<string, string>;
+}
+
+export interface AutomationRuleItem {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  triggerType: string;
+  conditions: AutomationCondition[];
+  actions: AutomationAction[];
+  requiresApproval: boolean;
+  executionCount: number;
+  lastExecutedAt: string | null;
+  lastStatus: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SaveAutomationRulePayload {
+  name: string;
+  description?: string;
+  enabled?: boolean;
+  triggerType: string;
+  conditions?: AutomationCondition[];
+  actions: AutomationAction[];
+  requiresApproval?: boolean;
+}
+
+export interface AutomationExecutionItem {
+  id: string;
+  ruleId: string;
+  ruleName: string;
+  triggerType: string;
+  triggerEntityType: string;
+  triggerEntityId: string;
+  idempotencyKey: string | null;
+  mode: "AUTOMATIC" | "MANUAL_TEST" | "APPROVAL_CONFIRMED";
+  status: "SUCCEEDED" | "PENDING_APPROVAL" | "FAILED" | "SKIPPED" | "REJECTED";
+  actionsSummary: string[];
+  errorMessage: string | null;
+  startedAt: string;
+  completedAt: string | null;
+}
+
+export interface AutomationMetadataResponse {
+  triggers: string[];
+  conditionFields: string[];
+  conditionOperators: string[];
+  actions: string[];
+}
+
 export interface TodayDashboardView {
   currentDate: string;
   timezone: string;
@@ -1483,6 +1732,13 @@ export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
     workingDays: ["mon", "tue", "wed", "thu", "fri"],
     dailyPlanningDurationMinutes: 15,
     defaultTaskPriority: "medium",
+  },
+  ai: {
+    enabled: false,
+    provider: "none",
+    ollamaEndpoint: "http://127.0.0.1:11434",
+    model: "",
+    timeoutSeconds: 30,
   },
 };
 
@@ -2243,6 +2499,116 @@ export function createSystemApiClient(baseUrl: string, token: string): SystemApi
       requestJson<SearchSuggestionsResponse>("/api/v1/search/suggestions"),
     reindexGlobalSearch: () =>
       requestJson<{ indexedCount: number; durationMs: number }>("/api/v1/search/reindex", {
+        method: "POST",
+      }),
+    /* Optional Local AI (Phase 12) */
+    getAiStatus: () => requestJson<AiStatusResponse>("/api/v1/ai/status"),
+    testAiConnection: (payload = {}) =>
+      requestJson<AiConnectionTestResponse>("/api/v1/ai/test-connection", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    cancelAiRequest: (requestId) =>
+      requestJson<{ requestId: string; cancelled: boolean }>(
+        `/api/v1/ai/cancel/${encodeURIComponent(requestId)}`,
+        { method: "POST" }
+      ),
+    assistInboxItem: (itemId, requestId) =>
+      requestJson<InboxAssistResponse>(
+        `/api/v1/ai/inbox/${encodeURIComponent(itemId)}/assist${requestId ? `?requestId=${encodeURIComponent(requestId)}` : ""}`,
+        { method: "POST" }
+      ),
+    assistDocument: (documentId, payload = {}) =>
+      requestJson<DocumentAssistResponse>(
+        `/api/v1/ai/documents/${encodeURIComponent(documentId)}/assist`,
+        { method: "POST", body: JSON.stringify(payload) }
+      ),
+    askWorkspaceAi: (payload) =>
+      requestJson<NaturalLanguageAskResponse>("/api/v1/ai/ask", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    suggestDailyPlan: (payload = {}) =>
+      requestJson<PlanningAssistResponse>("/api/v1/ai/plan", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    /* Productivity Analytics (Phase 12) */
+    getAnalyticsOverview: (timezone) =>
+      requestJson<AnalyticsOverviewResponse>(
+        `/api/v1/analytics/overview${timezone ? `?timezone=${encodeURIComponent(timezone)}` : ""}`
+      ),
+    getDailyAnalytics: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.date) qs.set("date", params.date);
+      if (params.timezone) qs.set("timezone", params.timezone);
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<DailyAnalyticsResponse>(`/api/v1/analytics/daily${s}`);
+    },
+    getWeeklyAnalytics: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.endDate) qs.set("endDate", params.endDate);
+      if (params.timezone) qs.set("timezone", params.timezone);
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<WeeklyAnalyticsResponse>(`/api/v1/analytics/weekly${s}`);
+    },
+    getMonthlyAnalytics: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.month) qs.set("month", params.month);
+      if (params.timezone) qs.set("timezone", params.timezone);
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<MonthlyAnalyticsResponse>(`/api/v1/analytics/monthly${s}`);
+    },
+    getAnalyticsInsights: (timezone) =>
+      requestJson<ProductivityInsightsResponse>(
+        `/api/v1/analytics/insights${timezone ? `?timezone=${encodeURIComponent(timezone)}` : ""}`
+      ),
+    /* Local Workflow Automation (Phase 12) */
+    getAutomationMetadata: () => requestJson<AutomationMetadataResponse>("/api/v1/automations/metadata"),
+    listAutomationRules: () => requestJson<AutomationRuleItem[]>("/api/v1/automations/rules"),
+    createAutomationRule: (payload) =>
+      requestJson<AutomationRuleItem>("/api/v1/automations/rules", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    updateAutomationRule: (id, payload) =>
+      requestJson<AutomationRuleItem>(`/api/v1/automations/rules/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    toggleAutomationRule: (id, enabled) =>
+      requestJson<AutomationRuleItem>(`/api/v1/automations/rules/${encodeURIComponent(id)}/toggle`, {
+        method: "POST",
+        body: JSON.stringify({ enabled }),
+      }),
+    deleteAutomationRule: async (id) => {
+      const resp = await fetch(`${normalizedBase}/api/v1/automations/rules/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { "X-DayFlow-Token": token },
+        credentials: "omit",
+      });
+      if (!resp.ok) throw await parseError(resp);
+    },
+    testAutomationRule: (id, payload = {}) =>
+      requestJson<AutomationExecutionItem>(`/api/v1/automations/rules/${encodeURIComponent(id)}/test`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    listAutomationExecutions: (params = {}) => {
+      const qs = new URLSearchParams();
+      if (params.ruleId) qs.set("ruleId", params.ruleId);
+      if (params.status) qs.set("status", params.status);
+      if (params.page != null) qs.set("page", String(params.page));
+      if (params.size != null) qs.set("size", String(params.size));
+      const s = qs.toString() ? `?${qs.toString()}` : "";
+      return requestJson<AdminPageResponse<AutomationExecutionItem>>(`/api/v1/automations/executions${s}`);
+    },
+    approveAutomationExecution: (id) =>
+      requestJson<AutomationExecutionItem>(`/api/v1/automations/executions/${encodeURIComponent(id)}/approve`, {
+        method: "POST",
+      }),
+    rejectAutomationExecution: (id) =>
+      requestJson<AutomationExecutionItem>(`/api/v1/automations/executions/${encodeURIComponent(id)}/reject`, {
         method: "POST",
       }),
   };
