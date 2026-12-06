@@ -1,6 +1,6 @@
-# Development Guide — DayFlow Zero
+# Development Guide — Kunj’s Productivity App (macOS)
 
-This guide provides reproducible instructions to set up, build, test, and run DayFlow Zero on macOS, Windows, and Linux.
+This guide provides reproducible instructions to set up, build, test, and run **Kunj’s Productivity App** (`com.dayflow.zero`) on **macOS (Apple Silicon / ARM64)**, the sole supported platform for `v1.0.0`.
 
 ---
 
@@ -18,35 +18,20 @@ This guide provides reproducible instructions to set up, build, test, and run Da
 | **Tesseract OCR** *(optional)* | 5.x | Local OCR for scanned PDFs & images | Apache-2.0 |
 | **Ollama** *(optional)* | Latest | Optional local AI runtime | MIT |
 
-### Platform-Specific Setup
-
-#### macOS (Apple Silicon / Intel)
+### macOS Setup (Apple Silicon / ARM64)
 ```bash
-# Install Eclipse Temurin 21, Maven, Node, pnpm, and optional Tesseract
+# Install Eclipse Temurin 21 / OpenJDK 21, Maven, Node, pnpm, and optional Tesseract
 brew install --cask temurin@21
 brew install maven node pnpm tesseract
 
-# Install/configure Rust toolchain
+# Install/configure Rust toolchain (aarch64-apple-darwin)
 rustup default stable
 
 # Verify Xcode Command Line Tools (required for Tauri)
 xcode-select --install
 ```
 
-#### Windows (x64)
-- Install **Microsoft C++ Build Tools** (Desktop development with C++) and **WebView2** (pre-installed on Windows 11).
-- Install **Eclipse Temurin 21**, **Maven**, **Node.js**, **pnpm**, and **Rust (`rustup-init.exe`)**.
-- Optional: Install Tesseract via `winget install UB-Mannheim.TesseractOCR`.
-
-#### Linux (Debian / Ubuntu)
-```bash
-sudo apt update
-sudo apt install -y \
-  build-essential curl wget file libssl-dev libgtk-3-dev \
-  libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev \
-  tesseract-ocr
-```
-Install Temurin 21 (Adoptium repo), Maven, Node.js, pnpm, and Rust via `rustup`.
+> **Platform Scope:** macOS Apple Silicon (`aarch64-apple-darwin`, macOS 12.0+) is the only supported and verified target for `v1.0.0`. Intel Mac (`x86_64`), Windows, and Linux are not supported release targets.
 
 ---
 

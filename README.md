@@ -1,6 +1,8 @@
 # Kunj’s Productivity App
 
-**Kunj’s Productivity App** *(built on the DayFlow Zero open-source architecture, identifier `com.dayflow.zero`)* is a free, open-source (`Apache-2.0`), local-first desktop productivity platform that helps you capture, organize, remember, and complete everyday commitments — with **zero mandatory recurring costs**, **zero cloud lock-in**, **zero telemetry by default**, and **complete local data ownership**.
+**Kunj’s Productivity App** *(built on the DayFlow Zero open-source architecture, identifier `com.dayflow.zero`)* is a free, open-source (`Apache-2.0`), local-first **macOS desktop productivity application** that helps you capture, organize, remember, and complete everyday commitments — with **zero mandatory recurring costs**, **zero cloud lock-in**, **zero telemetry by default**, and **complete local data ownership**.
+
+> **Supported Platform (`v1.0.0`):** **macOS (Apple Silicon / ARM64)** on macOS 12.0 or later. macOS is the only supported platform for this release. Intel Mac (`x86_64`), Windows, and Linux are not supported release targets in `v1.0.0`.
 
 ---
 
@@ -40,46 +42,39 @@
 ```
 
 ### Data Ownership & Safe Upgrades / Uninstalls
-- All user data is stored in the OS application data directory (e.g., `~/Library/Application Support/com.dayflow.zero` on macOS, `%APPDATA%\com.dayflow.zero` on Windows, `~/.local/share/com.dayflow.zero` on Linux; overridable via `DAYFLOW_DATA_DIR`).
-- **Upgrading or uninstalling the application binary never deletes your user data.** Flyway automatically applies forward-only schema migrations on upgrade while preserving existing records.
+- All user data is stored locally in `~/Library/Application Support/com.dayflow.zero` (overridable via `DAYFLOW_DATA_DIR`), containing `db/dayflow.db`, `vault/`, `backups/`, and `logs/`.
+- **Upgrading or removing the `.app` bundle never deletes your user data.** Flyway automatically applies forward-only schema migrations on upgrade while preserving existing records.
 
 ---
 
-## Installation & Building from Source
+## Installation & Building from Source (macOS Apple Silicon)
 
-End users of packaged releases **do not need to install Java** — production bundles embed a minimal `jlink` Java 21 runtime alongside the backend JAR.
+End users installing the packaged `.dmg` **do not need to install Java** — `Kunj’s Productivity App.app` embeds a minimal `jlink` Java 21 runtime alongside the backend JAR.
 
-### Prerequisites (Building from Source)
+### Installing from the `.dmg`
+1. Open `Kunj’s Productivity App_1.0.0_aarch64.dmg`.
+2. Drag **Kunj’s Productivity App** to `/Applications`.
+3. Launch the app. *(For local unsigned builds, right-click the app and choose **Open** on first launch.)*
+
+### Prerequisites (Building from Source on macOS Apple Silicon)
+- **macOS 12.0+ (Apple Silicon / ARM64)** with Xcode Command Line Tools (`xcode-select --install`)
 - **Java 21 LTS JDK** (Eclipse Temurin / OpenJDK 21 with `jlink`)
-- **Apache Maven 3.9+**, **Node.js 22+**, **pnpm 10+**, **Rust 1.80+** (`rustup`)
-- Platform desktop build tools (see [DEVELOPMENT.md](./DEVELOPMENT.md))
+- **Apache Maven 3.9+**, **Node.js 22+**, **pnpm 10+**, **Rust 1.80+** (`rustup`, `aarch64-apple-darwin`)
+- See [DEVELOPMENT.md](./DEVELOPMENT.md) for local dev commands.
 
-### Production Desktop Build
-
-#### macOS (Apple Silicon / Intel) & Linux (x64)
+### Production macOS Build
 ```bash
 # 1. Build backend JAR and stage minimal jlink Java 21 runtime
 ./scripts/prepare-release-resources.sh
 
-# 2. Install frontend dependencies and build native Tauri bundle
+# 2. Install frontend dependencies and build native macOS .app and .dmg
 cd apps/desktop
 pnpm install --frozen-lockfile
 pnpm tauri build
 ```
-Artifacts are written to `apps/desktop/src-tauri/target/release/bundle/`:
-- **macOS:** `.app` bundle and `.dmg` installer
-- **Linux:** `.deb`, `.rpm`, and `.AppImage` packages
-
-#### Windows (x64, PowerShell)
-```powershell
-# 1. Build backend JAR and stage minimal jlink Java 21 runtime
-.\scripts\prepare-release-resources.ps1
-
-# 2. Install frontend dependencies and build native NSIS/MSI installers
-cd apps\desktop
-pnpm install --frozen-lockfile
-pnpm tauri build
-```
+Built artifacts are written to `apps/desktop/src-tauri/target/release/bundle/`:
+- `macos/Kunj’s Productivity App.app`
+- `dmg/Kunj’s Productivity App_1.0.0_aarch64.dmg`
 
 ---
 

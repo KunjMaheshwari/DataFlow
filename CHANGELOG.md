@@ -3,7 +3,10 @@
 All notable changes to **Kunj’s Productivity App** *(formerly DayFlow Zero; bundle ID `com.dayflow.zero` preserved)* are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] — 2026-12-06 (Initial Public Release)
+## [1.0.0] — 2026-12-06 (Initial macOS Apple Silicon Release)
+
+### Supported Platform
+- **macOS (Apple Silicon / ARM64)** on macOS 12.0+. macOS is the only supported platform for `v1.0.0` (Intel Mac, Windows, and Linux are not supported release targets).
 
 ### Highlights
 - **100% Local-First Desktop Architecture:** Tauri 2 native desktop shell supervising an embedded Java 21 Spring Boot modular monolith with SQLite (WAL mode + FTS5) and a local content-addressed document vault.
@@ -24,7 +27,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Backup & Disaster Recovery:** Consistent SQLite `VACUUM INTO` + vault ZIP snapshots with SHA-256 `manifest.json`, ZIP-Slip/symlink rejection, `PRE_RESTORE` snapshots, atomic rollback on failure, FTS5 rebuild, scheduled backups, and retention cleanup.
 
 ### Branding
-- Official display name set to **Kunj’s Productivity App** with custom application icon generated from `appIcon.png` across macOS, Windows, and Linux bundles (preserving bundle identifier `com.dayflow.zero`, SQLite schema/migrations, and user data directories).
+- Official display name set to **Kunj’s Productivity App** with custom application icon generated from `appIcon.png` for the macOS `.app` and `.dmg` bundles (preserving bundle identifier `com.dayflow.zero`, SQLite schema/migrations, and user data directories).
 
 ### Security & Dependency Hardening
 - Upgraded Spring Boot to `3.5.16` (Tomcat `10.1.62`, Jackson `2.18.11`, Log4j API `2.25.5`, PDFBox `3.0.8`), resolving 78 Maven transitive advisories.

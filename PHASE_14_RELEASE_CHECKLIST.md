@@ -1,8 +1,9 @@
-# DayFlow Zero — v1.0.0 Production Release Checklist
+# Kunj’s Productivity App — v1.0.0 macOS Release Checklist
 
 **Release Version:** `1.0.0`  
+**Supported Platform:** macOS Apple Silicon (`aarch64-apple-darwin`, macOS 12.0+) — macOS-only release  
 **Audit Date:** 2026-12-06  
-**Publishing Status:** **PREPARED LOCALLY — NOT PUBLISHED** (awaiting explicit user approval before tagging/pushing/publishing)
+**Publishing Status:** **LOCAL COMMIT & TAG ONLY — NOT PUSHED / NOT PUBLISHED**
 
 ---
 
@@ -21,14 +22,14 @@
 - [x] Zero secrets, private keys, or personal paths in tracked source files or release bundles
 
 ## 3. Desktop Packaging & Runtime Reliability
-- [x] Minimal `jlink` Java 21 runtime (`47 MB`) bundled inside `DayFlow Zero.app/Contents/Resources/jre`
-- [x] Spring Boot backend JAR (`41 MB`) bundled inside `DayFlow Zero.app/Contents/Resources/backend/dayflow-zero-backend.jar`
-- [x] Production icons (`.icns`, `.ico`, multi-res PNGs) and `v1.0.0` metadata configured in `tauri.conf.json`
-- [x] macOS Apple Silicon (`aarch64`) `.app` (`98.80 MiB`) & `.dmg` (`73.12 MiB`) built successfully
+- [x] Minimal `jlink` Java 21 runtime (`47 MB`) bundled inside `Kunj’s Productivity App.app/Contents/Resources/jre`
+- [x] Spring Boot backend JAR (`41 MB`) bundled inside `Kunj’s Productivity App.app/Contents/Resources/backend/dayflow-zero-backend.jar`
+- [x] Official `appIcon.png` converted to `icon.icns` + PNG icon assets and `v1.0.0` metadata configured in `tauri.conf.json`
+- [x] macOS Apple Silicon (`aarch64`) `.app` (`101.59 MiB`) & `.dmg` (`77.41 MiB`, `hdiutil verify` VALID) built successfully
 - [x] Live packaged-app smoke test (no system Java in `PATH`/`JAVA_HOME`): first launch, data-dir creation, `V1`–`V9` Flyway migrations, `PRAGMA integrity_check=ok`, `0` FK violations, upgrade/restart persistence, and `0` orphan Java PIDs **ALL PASS**
-- [x] User data stored in OS AppData directory — preserved across upgrades and uninstalls
+- [x] User data stored in `~/Library/Application Support/com.dayflow.zero` — preserved across upgrades and uninstalls
 - [x] 100% offline operation, zero mandatory paid APIs/accounts/subscriptions, zero telemetry by default
-- [ ] macOS Intel (`x86_64`), Windows (`x64`), Linux (`x64`) native builds & runtime tests — **NOT TESTED** on this macOS Apple Silicon host (reproducible build scripts provided)
+- [x] Non-supported platforms (`Intel Mac`, `Windows`, `Linux`) explicitly documented as unsupported in `v1.0.0`
 
 ## 4. Open-Source Launch Artifacts
 - [x] `LICENSE` (Apache-2.0) & `NOTICE` (third-party attributions)
