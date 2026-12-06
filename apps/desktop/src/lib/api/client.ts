@@ -44,7 +44,8 @@ export type SettingsCategory =
   | "general"
   | "notifications"
   | "productivity"
-  | "ai";
+  | "ai"
+  | "backup";
 
 export interface AppearanceSettings {
   theme: "light" | "dark" | "system";
@@ -97,6 +98,14 @@ export interface AiSettings {
   timeoutSeconds: number;
 }
 
+export interface BackupSettings {
+  autoBackupEnabled: boolean;
+  schedule: "manual" | "daily" | "weekly";
+  maxBackups: number;
+  retentionDays: number;
+  destinationDir: string;
+}
+
 export interface ApplicationSettings {
   schemaVersion: number;
   appearance: AppearanceSettings;
@@ -105,6 +114,7 @@ export interface ApplicationSettings {
   notifications: NotificationSettings;
   productivity: ProductivitySettings;
   ai?: AiSettings;
+  backup?: BackupSettings;
 }
 
 export interface SettingsCategoryMap {
@@ -114,6 +124,7 @@ export interface SettingsCategoryMap {
   notifications: NotificationSettings;
   productivity: ProductivitySettings;
   ai: AiSettings;
+  backup: BackupSettings;
 }
 
 export interface ResetSettingsResponse {
@@ -690,6 +701,13 @@ export interface SystemApiClient {
   listAutomationExecutions?(params?: { ruleId?: string; status?: string; page?: number; size?: number }): Promise<AdminPageResponse<AutomationExecutionItem>>;
   approveAutomationExecution?(id: string): Promise<AutomationExecutionItem>;
   rejectAutomationExecution?(id: string): Promise<AutomationExecutionItem>;
+  /* Backup & Recovery (Phase 13) */
+  listBackups?(): Promise<BackupRecordItem[]>;
+  createBackup?(payload?: { destinationDir?: string; jobId?: string }): Promise<BackupRecordItem>;
+  validateBackup?(id: string): Promise<BackupValidationResult>;
+  restoreBackup?(id: string, confirmOverwrite: boolean): Promise<BackupRestoreResult>;
+  deleteBackup?(id: string): Promise<void>;
+  applyBackupRetention?(): Promise<{ deletedCount: number; deletedIds: string[] }>;
 }
 
 export interface DashboardDailySummary {
@@ -1561,6 +1579,43 @@ export interface AutomationMetadataResponse {
   actions: string[];
 }
 
+/* Backup & Recovery (Phase 13) */
+export interface BackupRecordItem {
+  id: string;
+  fileName: string;
+  filePath: string;
+  byteSize: number;
+  sha256: string;
+  triggerType: string;
+  status: string;
+  errorMessage: string | null;
+  createdAt: string;
+  fileExists: boolean;
+}
+
+export interface BackupValidationResult {
+  valid: boolean;
+  backupId: string;
+  schemaVersion: string;
+  appVersion: string;
+  verifiedFileCount: number;
+  totalBytes: number;
+  archiveChecksumOk: boolean;
+  dbIntegrityOk: boolean;
+  foreignKeysOk: boolean;
+  errors: string[];
+}
+
+export interface BackupRestoreResult {
+  restored: boolean;
+  restoredBackupId: string;
+  preRestoreSnapshotId: string;
+  dbIntegrityOk: boolean;
+  foreignKeysOk: boolean;
+  reindexedSearchCount: number;
+  message: string;
+}
+
 export interface TodayDashboardView {
   currentDate: string;
   timezone: string;
@@ -1739,6 +1794,13 @@ export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
     ollamaEndpoint: "http://127.0.0.1:11434",
     model: "",
     timeoutSeconds: 30,
+  },
+  backup: {
+    autoBackupEnabled: false,
+    schedule: "weekly",
+    maxBackups: 10,
+    retentionDays: 30,
+    destinationDir: "",
   },
 };
 
@@ -2609,6 +2671,34 @@ export function createSystemApiClient(baseUrl: string, token: string): SystemApi
       }),
     rejectAutomationExecution: (id) =>
       requestJson<AutomationExecutionItem>(`/api/v1/automations/executions/${encodeURIComponent(id)}/reject`, {
+        method: "POST",
+      }),
+    /* Backup & Recovery (Phase 13) */
+    listBackups: () => requestJson<BackupRecordItem[]>("/api/v1/backups"),
+    createBackup: (payload = {}) =>
+      requestJson<BackupRecordItem>("/api/v1/backups", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    validateBackup: (id) =>
+      requestJson<BackupValidationResult>(`/api/v1/backups/${encodeURIComponent(id)}/validate`, {
+        method: "POST",
+      }),
+    restoreBackup: (id, confirmOverwrite) =>
+      requestJson<BackupRestoreResult>(`/api/v1/backups/${encodeURIComponent(id)}/restore`, {
+        method: "POST",
+        body: JSON.stringify({ confirmOverwrite }),
+      }),
+    deleteBackup: async (id) => {
+      const resp = await fetch(`${normalizedBase}/api/v1/backups/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { "X-DayFlow-Token": token },
+        credentials: "omit",
+      });
+      if (!resp.ok) throw await parseError(resp);
+    },
+    applyBackupRetention: () =>
+      requestJson<{ deletedCount: number; deletedIds: string[] }>("/api/v1/backups/retention/cleanup", {
         method: "POST",
       }),
   };

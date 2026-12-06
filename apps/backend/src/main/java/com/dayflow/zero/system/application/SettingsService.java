@@ -4,6 +4,7 @@ import com.dayflow.zero.common.DomainValidationException;
 import com.dayflow.zero.system.domain.ApplicationSettings;
 import com.dayflow.zero.system.domain.ApplicationSettings.AiSettings;
 import com.dayflow.zero.system.domain.ApplicationSettings.AppearanceSettings;
+import com.dayflow.zero.system.domain.ApplicationSettings.BackupSettings;
 import com.dayflow.zero.system.domain.ApplicationSettings.Category;
 import com.dayflow.zero.system.domain.ApplicationSettings.GeneralSettings;
 import com.dayflow.zero.system.domain.ApplicationSettings.NotificationSettings;
@@ -56,7 +57,8 @@ public class SettingsService {
                 readOrDefault(raw, Category.GENERAL, GeneralSettings.class, GeneralSettings.defaults()),
                 readOrDefault(raw, Category.NOTIFICATIONS, NotificationSettings.class, NotificationSettings.defaults()),
                 readOrDefault(raw, Category.PRODUCTIVITY, ProductivitySettings.class, ProductivitySettings.defaults()),
-                readOrDefault(raw, Category.AI, AiSettings.class, AiSettings.defaults())
+                readOrDefault(raw, Category.AI, AiSettings.class, AiSettings.defaults()),
+                readOrDefault(raw, Category.BACKUP, BackupSettings.class, BackupSettings.defaults())
         );
     }
 
@@ -70,6 +72,7 @@ public class SettingsService {
             case NOTIFICATIONS -> all.notifications();
             case PRODUCTIVITY -> all.productivity();
             case AI -> all.ai();
+            case BACKUP -> all.backup();
         };
     }
 
@@ -89,6 +92,7 @@ public class SettingsService {
             case NOTIFICATIONS -> mergeNotifications(current.notifications(), patch);
             case PRODUCTIVITY -> mergeProductivity(current.productivity(), patch);
             case AI -> mergeAi(current.ai(), patch);
+            case BACKUP -> mergeBackup(current.backup(), patch);
         };
 
         try {
@@ -189,6 +193,17 @@ public class SettingsService {
                 strOr(p, "ollamaEndpoint", cur.ollamaEndpoint()),
                 strOr(p, "model", cur.model()),
                 intOr(p, "timeoutSeconds", cur.timeoutSeconds())
+        );
+    }
+
+    private BackupSettings mergeBackup(BackupSettings cur, JsonNode p) {
+        rejectUnknownFields(p, Set.of("autoBackupEnabled", "schedule", "maxBackups", "retentionDays", "destinationDir"));
+        return new BackupSettings(
+                boolOr(p, "autoBackupEnabled", cur.autoBackupEnabled()),
+                strOr(p, "schedule", cur.schedule()),
+                intOr(p, "maxBackups", cur.maxBackups()),
+                intOr(p, "retentionDays", cur.retentionDays()),
+                strOr(p, "destinationDir", cur.destinationDir())
         );
     }
 

@@ -115,3 +115,10 @@ Security issues should be reported privately via the repository's Security Advis
 - **Loopback-Only AI Enforcement (SSRF Prevention):** `AiSettings` and `OllamaHttpClient` reject any endpoint outside `127.0.0.1`, `localhost`, or `[::1]` with HTTP `400`. Cloud AI APIs and automatic model downloads are prohibited.
 - **Prompt-Injection Defenses & Read-Only AI:** All untrusted inbox, document, and user inputs are sanitized, length-bounded, and framed inside `<UNTRUSTED_USER_DATA>` delimiters; Local AI performs zero autonomous writes and never receives auth tokens, vault paths, or sensitive identifiers (`policyNumber`, `serialNumber`, `documentNumber`, `paymentMethod`).
 - **Safe Deterministic Automation:** No JavaScript, shell commands, raw SQL, payments, or file deletion are permitted. All triggers, condition fields/operators, and actions are allowlisted enums; consequential actions require explicit user approval (`PENDING_APPROVAL` → `/approve`), and recursion/duplicate guards prevent uncontrolled chains.
+
+---
+
+## Backup & Recovery Security (Phase 13)
+
+- **ZIP-Slip & Symlink Defense:** `BackupArchiveAdapter` rejects `..`, absolute paths, symlinks, non-allowlisted entry prefixes (only `manifest.json`, `db/dayflow.db`, `vault/**`), and oversized archives (`> 10,000` files or `> 2 GB`).
+- **Tamper Detection & Atomic Rollback:** Archive and per-file SHA-256 checksums plus standalone SQLite `PRAGMA integrity_check` and `foreign_key_check` are verified BEFORE touching live data; restoration requires explicit `confirmOverwrite=true` and automatically creates a `PRE_RESTORE` snapshot with rollback on failure.

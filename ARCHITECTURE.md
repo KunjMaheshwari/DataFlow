@@ -251,4 +251,10 @@ Independent of binary backups, users can export their entire workspace to a plai
 
 - **Optional Local AI (`com.dayflow.zero.ai`):** Provider abstraction (`NoAiProvider` default + loopback-only `OllamaAiProvider`) backed by `settings.ai` in `app_settings`. Strictly read-only suggestions requiring user approval; zero cloud APIs.
 - **Productivity Analytics (`com.dayflow.zero.dashboard`):** Extends the dashboard module with deterministic, timezone/DST-aware SQLite aggregations (`/api/v1/analytics/*`). Zero AI involvement.
-- **Local Workflow Automation (`com.dayflow.zero.automation`):** Deterministic allowlisted rule engine listening to `DomainEntityEvents.AutomationTriggerEvent` with `ThreadLocal` recursion guards, persisted idempotency keys, approval gates, and auditable execution logs (`V9__local_automation.sql`). All infrastructure boundaries are enforced by `ModuleBoundaryArchTest` (`18/18` rules).
+- **Local Workflow Automation (`com.dayflow.zero.automation`):** Deterministic allowlisted rule engine listening to `DomainEntityEvents.AutomationTriggerEvent` with `ThreadLocal` recursion guards, persisted idempotency keys, approval gates, and auditable execution logs (`V9__local_automation.sql`). All infrastructure boundaries are enforced by `ModuleBoundaryArchTest` (`19/19` rules).
+
+---
+
+## 10. Phase 13 Backup & Disaster Recovery Module (`com.dayflow.zero.backup`)
+
+- **Role:** Transactionally consistent local backups (`SQLite VACUUM INTO` + `vault/**` ZIP with SHA-256 `manifest.json`), integrity/FK validation, scheduled retention cleanup (`settings.backup`), and safe disaster recovery with `PRE_RESTORE` snapshot, POSIX-atomic DB swap, automatic rollback on error, and FTS5 reconciliation. Reuses `V1` `backup_history` table.

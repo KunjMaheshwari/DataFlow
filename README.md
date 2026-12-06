@@ -53,7 +53,7 @@
 
 Licensed under the [Apache License, Version 2.0](./LICENSE).
 
-## Implemented Capabilities (Phases 0–12)
+## Implemented Capabilities (Phases 0–13)
 
 - **Phases 0–4:** Local-first Tauri 2 + Java 21 Spring Boot + SQLite foundation, loopback `STDIN` token security, design system shell, and local profile/settings.
 - **Phases 5–7:** Smart Inbox & Universal Capture (PDFBox/Tesseract), Tasks & Personal Commitments with timezone-aware recurrence, Unified Calendar & Intelligent Reminder Engine.
@@ -62,3 +62,4 @@ Licensed under the [Apache License, Version 2.0](./LICENSE).
 - **Phase 10:** Documents & Personal Knowledge Management (local vault library, folders, categories, tags, immutable version history, offline PDF/image/text previews, FTS5 search, cross-module links, and Storage Overview).
 - **Phase 11:** Global Search & Intelligent Navigation (`⌘K` / `Ctrl+K` offline FTS5 search across all 11 entity types, composable filters, deterministic ranking, keyboard navigation, recent searches, and quick navigation).
 - **Phase 12:** Intelligence, Search & Automation — Optional Local AI (`NoAiProvider` default + loopback-only `OllamaAiProvider`), Deterministic Productivity Analytics (Overview/Daily/Weekly/Monthly/Insights), and Local Workflow Automation (allowlisted rule engine, recursion/idempotency guards, approval gates, and execution history).
+- **Phase 13:** Reliability, Security & Quality Engineering — Local Backup & Disaster Recovery (`VACUUM INTO` + Vault ZIP snapshots, SHA-256 manifests, ZIP-Slip protection, pre-restore snapshots & automatic rollback, retention policies), full security/dependency hardening, performance baseline & optimization, and end-to-end QA (`80` backend, `29` frontend, `7` Tauri tests).

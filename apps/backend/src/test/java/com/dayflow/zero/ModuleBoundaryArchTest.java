@@ -148,4 +148,9 @@ class ModuleBoundaryArchTest {
     static final ArchRule automationInfrastructureMustNotBeAccessedAcrossModules = noClasses()
             .that().resideOutsideOfPackage("..automation..")
             .should().dependOnClassesThat().resideInAPackage("..automation.infrastructure..");
+
+    @ArchTest
+    static final ArchRule backupInfrastructureMustNotBeAccessedAcrossModules = noClasses()
+            .that().resideOutsideOfPackage("..backup..")
+            .should().dependOnClassesThat().resideInAPackage("..backup.infrastructure..");
 }

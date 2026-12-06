@@ -24,6 +24,7 @@ import { useBackendRuntime } from "@/features/runtime/BackendProvider";
 import { useSettings } from "@/features/settings/SettingsProvider";
 import { useReminders } from "@/features/reminders/ReminderProvider";
 import { ProfileSection } from "@/features/settings/ProfileSection";
+import { BackupRecoverySection } from "@/features/settings/BackupRecoverySection";
 import type {
   AccentColor,
   AiConnectionTestResponse,
@@ -1112,6 +1113,8 @@ export function SettingsView() {
                     </div>
                   </Card>
                 )}
+
+                <BackupRecoverySection />
               </div>
             )}
 

@@ -2253,6 +2253,116 @@ paths:
         "200":
           description: Rejected execution record
 
+  /api/v1/backups:
+    get:
+      operationId: listBackups
+      tags: [backup]
+      summary: List local backup history records
+      responses:
+        "200":
+          description: Backup records
+    post:
+      operationId: createBackup
+      tags: [backup]
+      summary: Create a transactionally consistent SQLite VACUUM INTO + Vault ZIP backup with SHA-256 manifest
+      responses:
+        "201":
+          description: Created backup record
+
+  /api/v1/backups/{id}:
+    get:
+      operationId: getBackupDetails
+      tags: [backup]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Backup record and manifest
+    delete:
+      operationId: deleteBackup
+      tags: [backup]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted backup
+
+  /api/v1/backups/{id}/validate:
+    post:
+      operationId: validateBackup
+      tags: [backup]
+      summary: Verify archive SHA-256, manifest files, SQLite integrity_check, foreign_key_check, and schema version
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Validation result
+
+  /api/v1/backups/{id}/restore:
+    post:
+      operationId: restoreBackup
+      tags: [backup]
+      summary: Safely restore a validated backup with pre-restore snapshot, rollback protection, and FTS5 rebuild
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Restoration result
+
+  /api/v1/backups/{id}/export:
+    get:
+      operationId: exportBackup
+      tags: [backup]
+      summary: Download raw local backup ZIP archive bytes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ZIP archive bytes
+
+  /api/v1/backups/cancel/{jobId}:
+    post:
+      operationId: cancelBackup
+      tags: [backup]
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cancellation status
+
+  /api/v1/backups/retention/cleanup:
+    post:
+      operationId: applyBackupRetention
+      tags: [backup]
+      summary: Prune expired local backups according to settings.backup retention policy
+      responses:
+        "200":
+          description: Retention cleanup summary
+
 components:
   securitySchemes:
     SessionTokenAuth:

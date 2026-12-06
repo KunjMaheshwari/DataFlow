@@ -11,6 +11,17 @@ export default defineConfig({
     },
   },
   clearScreen: false,
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "vendor-react": ["react", "react-dom"],
+          "vendor-icons": ["lucide-react"],
+          "vendor-tauri": ["@tauri-apps/api"],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     strictPort: true,

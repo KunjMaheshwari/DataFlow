@@ -23,7 +23,8 @@ public record ApplicationSettings(
         GeneralSettings general,
         NotificationSettings notifications,
         ProductivitySettings productivity,
-        AiSettings ai
+        AiSettings ai,
+        BackupSettings backup
 ) {
     public static final int CURRENT_SCHEMA_VERSION = 1;
     public static final String STORAGE_PREFIX = "settings.";
@@ -34,7 +35,8 @@ public record ApplicationSettings(
         GENERAL("general"),
         NOTIFICATIONS("notifications"),
         PRODUCTIVITY("productivity"),
-        AI("ai");
+        AI("ai"),
+        BACKUP("backup");
 
         private final String slug;
 
@@ -54,7 +56,7 @@ public record ApplicationSettings(
             if (raw == null || raw.isBlank()) {
                 throw new DomainValidationException(
                         "Invalid settings category",
-                        "Settings category must be one of: appearance, regional, general, notifications, productivity, ai.");
+                        "Settings category must be one of: appearance, regional, general, notifications, productivity, ai, backup.");
             }
             String normalized = raw.trim().toLowerCase(Locale.ROOT);
             for (Category c : values()) {
@@ -64,7 +66,7 @@ public record ApplicationSettings(
             }
             throw new DomainValidationException(
                     "Unknown settings category",
-                    "Category '" + raw + "' is not supported. Allowed: appearance, regional, general, notifications, productivity, ai.");
+                    "Category '" + raw + "' is not supported. Allowed: appearance, regional, general, notifications, productivity, ai, backup.");
         }
     }
 
@@ -76,7 +78,8 @@ public record ApplicationSettings(
                 GeneralSettings.defaults(),
                 NotificationSettings.defaults(),
                 ProductivitySettings.defaults(),
-                AiSettings.defaults()
+                AiSettings.defaults(),
+                BackupSettings.defaults()
         );
     }
 
@@ -401,6 +404,48 @@ public record ApplicationSettings(
             } catch (Exception e) {
                 return false;
             }
+        }
+    }
+
+    /**
+     * Local Backup & Retention Settings (Phase 13).
+     * 100% local filesystem storage; zero cloud dependencies.
+     */
+    public record BackupSettings(
+            boolean autoBackupEnabled,
+            String schedule,
+            int maxBackups,
+            int retentionDays,
+            String destinationDir
+    ) {
+        public static final Set<String> VALID_SCHEDULES = Set.of("manual", "daily", "weekly");
+
+        public BackupSettings {
+            schedule = (schedule == null || schedule.isBlank()) ? "weekly" : schedule.trim().toLowerCase(Locale.ROOT);
+            if (maxBackups == 0) maxBackups = 10;
+            if (retentionDays == 0) retentionDays = 30;
+            destinationDir = destinationDir == null ? "" : destinationDir.trim();
+
+            List<ApiError.FieldErrorDetail> errors = new ArrayList<>();
+            if (!VALID_SCHEDULES.contains(schedule)) {
+                errors.add(new ApiError.FieldErrorDetail("schedule", "Must be one of: " + VALID_SCHEDULES));
+            }
+            if (maxBackups < 1 || maxBackups > 50) {
+                errors.add(new ApiError.FieldErrorDetail("maxBackups", "Must be between 1 and 50."));
+            }
+            if (retentionDays < 1 || retentionDays > 365) {
+                errors.add(new ApiError.FieldErrorDetail("retentionDays", "Must be between 1 and 365 days."));
+            }
+            if (destinationDir.length() > 300 || destinationDir.contains("..") || destinationDir.matches(".*[\\p{Cntrl}].*")) {
+                errors.add(new ApiError.FieldErrorDetail("destinationDir", "Invalid local backup destination path."));
+            }
+            if (!errors.isEmpty()) {
+                throw new DomainValidationException("Invalid backup settings", "Backup settings failed validation.", errors);
+            }
+        }
+
+        public static BackupSettings defaults() {
+            return new BackupSettings(false, "weekly", 10, 30, "");
         }
     }
 }
